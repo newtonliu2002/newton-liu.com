@@ -18,6 +18,8 @@ construction).
   Gray Base tiles (keyless, no city names), which follow the site's
   Black / White ground (localStorage `theme`, the site's own key).
 - `data/cities.json`: the cities. Built, never hand-edited.
+- After changing `app.js` or `style.css`, restamp its `?v=` in index.html
+  (the first 8 hex of `shasum -a 256 <file>`), or browsers keep the old one.
 - `tools/build_data.py`: builds it from Wikipedia.
 
 ## The data
