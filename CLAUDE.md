@@ -1746,6 +1746,38 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
   - The basemap is Esri's World Light Gray Canvas (keyless). CARTO Positron,
     the spec's example, now needs an API key and serves a watermark without
     one. Its credit line must stay visible.
+- **Phones (under 700px; Newton, 2026-11-28).** He asked for three things.
+  The view zooms tighter, so the points fill the map. Labels show the
+  language alone, with no city; the status line stays, because the spec wants
+  status as text, and popups and spoken names keep "Language (City)". And no
+  label may sit on another point. How it works, in app.js:
+  - **Fit** (`fitNarrow`): zoom moves in 0.1 steps. The view starts from a fit
+    of the points with room for a label's half-height top and bottom and for
+    the credit line, then steps out until the labels have room. In order of
+    priority:
+    1. no label on another point;
+    2. every label inside the map and clear of the zoom buttons and credit;
+    3. labels clear of each other, worth up to 1.5 levels of zooming out
+       (`PHONE_CLEAR_RANGE`).
+
+    Only a map too short for that (a phone held sideways with the panel open:
+    about 150px tall) lets two labels touch.
+  - **Labels** (`layoutLabels`): 12 spots per label:
+    - right, left;
+    - raised or lowered by a quarter or a half of the label's height;
+    - above, below.
+
+    First an exact, budgeted search over each label's clean spots; failing
+    that, a greedy pass plus repair. `labelBox` copies Leaflet 1.9's tooltip
+    placement, including leaflet.css's 6px margin. A sweep of 465 window,
+    change and panel states found no label on a point.
+  - **Refits:** after a change is picked, the panel toggles, the window
+    resizes or the width crosses 700px, but only until the reader drags,
+    zooms or arrow-keys the map (`viewTouched`), and never while a popup is
+    open.
+  - **Desktop:** the same view as before. Labels are re-placed only where the
+    old layout overlapped (700–760px wide, where a label used to cover
+    Lisbon's point).
 - **Title.** "Catalan–Castilian Sound-Change Map" (the spec's own name)
   stands in for the spec's `[Project title]` placeholder. The subtitle is
   empty, which hides it, until he writes one.
@@ -1786,12 +1818,14 @@ cities first". Live at newton-liu.com/demographics-guesser/.
 - **The data is `data/cities.json`**, built by `tools/build_data.py` from
   Wikipedia: each city's 2020 census race and ethnicity table (P2: races
   non-Hispanic, Hispanic or Latino its own group, adding to 100%), from the
-  city's article or "Demographics of <city>". A city whose table can't be
-  read in full is left out, never estimated. The 30 now are the 30 largest
-  with a complete table: Phoenix, San Antonio, Fort Worth, Austin and
-  Portland have none on Wikipedia (not in their history either). The
-  Census Bureau's own site turns scripted clients away; don't work around
-  it. README.md has the commands.
+  city's article or "Demographics of <city>"; else the Census Bureau's own
+  table P2 in data/census-p2.json (`"via": "census"`): Phoenix, San
+  Antonio, Fort Worth, Austin and Portland, whose Wikipedia tables are
+  incomplete (Newton OK'd the Census site, 2026-11-28; it refuses Python's
+  client, so one plain curl per city; don't work around a refusal). Never
+  estimated. The 30 are the true 30 largest. README.md has the commands.
+  Daily keeps served days in `SERVED` (app.js): list them before changing
+  the set of cities.
 - **Play:** six guesses; a miss shows distance (mi / km), the direction
   to the answer (8-point, along the map's straight line) and "% alike";
   population, region and state unlock after 2, 4 and 5 misses. Daily (#1 =

@@ -33,6 +33,10 @@
   // shuffle, so everyone gets the same city on the same date.
   const DAY_ONE = Date.UTC(2026, 10, 28);
   const ORDER_SEED = 20261128;
+  // Days already played keep their city when the set of cities changes:
+  // day 1, 2, ... in order, then the shuffle carries on with the rest.
+  // When cities are added or removed, first list here every day served so far.
+  const SERVED = ['indianapolis-in'];
   const STORE = 'demoguess_v1';
   const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const COMPASS_EMOJI = ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'];
@@ -138,7 +142,8 @@
     return a;
   }
   function dailyCity(day) {
-    const order = shuffle(cities.map(c => c.id).sort(), seeded(ORDER_SEED));
+    const served = SERVED.filter(id => byId[id]);
+    const order = served.concat(shuffle(cities.map(c => c.id).sort(), seeded(ORDER_SEED)).filter(id => !served.includes(id)));
     return order[((day - 1) % order.length + order.length) % order.length];
   }
 
@@ -674,7 +679,7 @@
       return;
     }
     byId = Object.fromEntries(cities.map(c => [c.id, c]));
-    $('#pool-note').textContent = `This round: the ${cities.length} largest cities with a complete table.`;
+    $('#pool-note').textContent = `For now: the ${cities.length} largest cities.`;
     wireForm();
     wireSwitches();
     if (window.L) initMap();

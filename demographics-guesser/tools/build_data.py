@@ -1,6 +1,7 @@
 """Build data/cities.json, the game's cities, from Wikipedia.
 
     python3 -I demographics-guesser/tools/build_data.py fetch <cache-dir>
+    python3 -I demographics-guesser/tools/build_data.py census <p2-dir>
     python3 -I demographics-guesser/tools/build_data.py build <cache-dir> [30]
 
 fetch  downloads into <cache-dir> (keep it outside the repo):
@@ -9,6 +10,9 @@ fetch  downloads into <cache-dir> (keep it outside the repo):
          demog.json     the "Demographics of <city>" articles the city
                         articles point to, for cities whose own article has
                         no 2020 race table (New York, Houston, D.C. ...)
+census reads census table P2 files downloaded by hand (see README.md:
+       one curl per city in GEOIDS into <p2-dir>/p2_<geoid>.json) and
+       writes data/census-p2.json, for the cities Wikipedia lacks.
 build  reads them and writes demographics-guesser/data/cities.json: the 30
        (or the number given) largest cities whose table reads in full.
 
@@ -16,15 +20,30 @@ Where the numbers come from: each city's 2020 census race and ethnicity
 table on Wikipedia (the census's table P2, "Hispanic or Latino, and not
 Hispanic or Latino by race"). Every race is non-Hispanic and Hispanic or
 Latino is its own group, so the eight shares add up to 100%. A city whose
-table can't be read that way is left out and listed at the end, never
-guessed at. Plain client name, no contact details, a pause between requests.
+table can't be read that way takes the Census Bureau's own table P2 from
+data/census-p2.json if it is there (Newton's OK, 2026-11-28: Phoenix, San
+Antonio, Fort Worth, Austin, Portland), and is otherwise left out and
+listed at the end, never guessed at. Plain client name, no contact
+details, a pause between requests.
 """
 import json, math, re, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
 API = "https://en.wikipedia.org/w/api.php"
-UA = "DemographicsGuesserDataBuild/1.0 (static game data; python urllib)"
+UA = "DemographicsGuesserDataBuild/1.0 (static game data)"
 OUT = Path(__file__).resolve().parent.parent / "data" / "cities.json"
+CENSUS = OUT.parent / "census-p2.json"
+
+# Census place codes (state + place FIPS) of the cities whose Wikipedia
+# table is incomplete, keyed by the game's city id. Checked on reading by
+# the place's name and its 2020 total.
+GEOIDS = {
+    "phoenix-az": "0455000", "san-antonio-tx": "4865000", "fort-worth-tx": "4827000",
+    "austin-tx": "4805000", "portland-or": "4159000",
+}
+P2 = {"total": "P2_001N", "hispanic": "P2_002N", "white": "P2_005N", "black": "P2_006N",
+      "native": "P2_007N", "asian": "P2_008N", "pacific": "P2_009N", "other": "P2_010N",
+      "multi": "P2_011N"}
 
 CATS = ["white", "hispanic", "black", "asian", "multi", "native", "pacific", "other"]
 
@@ -371,6 +390,27 @@ def list_rows(wikitext):
     return out
 
 
+def census_p2(folder):
+    """data/census-p2.json from the P2 files saved in `folder`."""
+    out = {}
+    lst = None
+    for cid, geo in GEOIDS.items():
+        f = Path(folder, f"p2_{geo}.json")
+        head, vals = json.loads(f.read_text())["response"]["data"][:2]
+        row = dict(zip(head, vals))
+        counts = {k: int(row[v]) for k, v in P2.items()}
+        if sum(counts[k] for k in CATS) != counts["total"]:
+            sys.exit(f"{cid}: the groups don't add up to the total")
+        out[cid] = {"geoid": geo, "name": row["NAME"], "counts": counts}
+        print(f"  {cid}: {row['NAME']}, {counts['total']:,}")
+    CENSUS.write_text(json.dumps({
+        "source": "U.S. Census Bureau, 2020 Census Redistricting Data (P.L. 94-171), table P2, "
+                  "via data.census.gov/api/access/data/table?id=DECENNIALPL2020.P2&g=160XX00US<geoid>",
+        "fetched": time.strftime("%Y-%m-%d"),
+        "cities": out}, indent=1, ensure_ascii=False) + "\n")
+    print(f"{len(out)} cities written to {CENSUS}")
+
+
 def round_shares(shares):
     """One decimal each, adjusted (largest remainder) so they total 100.0."""
     tenths = {k: shares.get(k, 0.0) * 10 for k in CATS}
@@ -390,6 +430,7 @@ def build(cache, top=30):
     articles = json.loads((cache / "articles.json").read_text())
     demog = json.loads((cache / "demog.json").read_text()) if (cache / "demog.json").exists() else {}
     rows = list_rows(lst["parse"]["wikitext"])
+    census = json.loads(CENSUS.read_text())["cities"] if CENSUS.exists() else {}
     cities, skipped, partial = [], [], []
     for r in rows:
         a = articles.get(r["link"])
@@ -405,6 +446,12 @@ def build(cache, top=30):
                 got2 = read_demographics(d["wikitext"])
                 if got2 and (not got or (got2["complete"] and not got["complete"])):
                     got, page = got2, d
+        cid = re.sub(r"[^a-z0-9]+", "-", f'{r["name"]} {r["st"]}'.lower()).strip("-")
+        via = "wikipedia"
+        if not (got and got["complete"]) and cid in census:
+            n = census[cid]["counts"]
+            got = {"shares": {k: n[k] / n["total"] * 100 for k in CATS}, "complete": True}
+            via = "census"
         if not got:
             skipped.append((r["name"], "no 2020 table read"))
             continue
@@ -417,12 +464,13 @@ def build(cache, top=30):
             continue
         state, region = STATES[r["st"]]
         cities.append({
-            "id": re.sub(r"[^a-z0-9]+", "-", f'{r["name"]} {r["st"]}'.lower()).strip("-"),
+            "id": cid,
             "name": r["name"], "st": r["st"], "state": state, "region": region,
             "rank": r["rank"], "pop2020": r["pop2020"], "pop2025": r["pop2025"],
             "lat": r["lat"], "lon": r["lon"],
             "d": round_shares(got["shares"]),
-            "wiki": a["title"], "src": page["title"], "rev": page["revid"],
+            "wiki": a["title"], "src": page["title"] if via == "wikipedia" else a["title"],
+            "rev": page["revid"] if via == "wikipedia" else None, "via": via,
         })
     cities.sort(key=lambda c: c["rank"])
     left_out = [n for n, _ in skipped]
@@ -435,11 +483,14 @@ def build(cache, top=30):
         "built": time.strftime("%Y-%m-%d"),
         "list_revid": lst["parse"].get("revid"),
         "source": "Wikipedia: each city's 2020 census race and ethnicity table (census table P2); "
-                  "city list, populations and coordinates from 'List of United States cities by population'",
+                  "where Wikipedia's is incomplete (via: census), the Census Bureau's own table P2 "
+                  "(data.census.gov, DECENNIALPL2020.P2); city list, populations and coordinates "
+                  "from 'List of United States cities by population'",
         "cats": CATS,
     }
     OUT.write_text(json.dumps({"meta": meta, "cities": cities}, ensure_ascii=False, separators=(",", ":")))
     print(f"{len(cities)} cities written to {OUT}")
+    print("from the Census Bureau's table:", ", ".join(c["name"] for c in cities if c["via"] == "census") or "none")
     print(f"left out of the {top} (no complete 2020 table on Wikipedia):")
     for r in rows:
         if last_rank and r["rank"] > last_rank:
@@ -450,4 +501,4 @@ def build(cache, top=30):
 
 
 if __name__ == "__main__":
-    {"fetch": fetch, "build": build}[sys.argv[1]](*sys.argv[2:])
+    {"fetch": fetch, "census": census_p2, "build": build}[sys.argv[1]](*sys.argv[2:])

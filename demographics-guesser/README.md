@@ -25,8 +25,9 @@ Each city's shares come from its 2020 census race and ethnicity table on
 Wikipedia (the census's table P2: every race counts only non-Hispanic
 people, and Hispanic or Latino is its own group, so the eight shares add up
 to 100%). When the city's own article has no complete table, the builder
-tries "Demographics of <city>". A city whose table can't be read in full is
-left out, never filled in by guesswork. The city list, 2020 populations,
+tries "Demographics of <city>", then the Census Bureau's own table P2 in
+`data/census-p2.json` (`"via": "census"` on the city). A city with neither
+is left out, never filled in by guesswork. The city list, 2020 populations,
 coordinates and the size order come from Wikipedia's "List of United
 States cities by population".
 
@@ -40,18 +41,30 @@ city's article (about 10 requests); `build` writes `data/cities.json` with
 the N largest cities whose table reads in full (30 for now) and prints the
 ones it skipped.
 
-**Skipped from the top 30 (2026-11-28):** Phoenix, San Antonio, Fort Worth,
-Austin and Portland. Their Wikipedia tables leave groups out or mix
-definitions, and no earlier revision had a complete one, so the 30 are the
-next-largest complete cities instead (Albuquerque, Fresno, Tucson,
-Sacramento, Atlanta).
+**From the Census Bureau (2026-11-28, Newton's OK):** Phoenix, San Antonio,
+Fort Worth, Austin and Portland. Their Wikipedia tables leave groups out or
+mix definitions, and no earlier revision had a complete one. Their table P2
+came from data.census.gov, one plain request per city (it refuses Python's
+own client; don't work around that), saved as `p2_<geoid>.json`:
+
+```bash
+curl -sS -A "DemographicsGuesserDataBuild/1.0 (static game data)" -o p2_0455000.json \
+  "https://data.census.gov/api/access/data/table?id=DECENNIALPL2020.P2&g=160XX00US0455000"
+python3 -I demographics-guesser/tools/build_data.py census <folder-with-the-p2-files>
+```
+
+The place codes are `GEOIDS` in build_data.py; `census` checks that each
+table's groups add up to its total. Houston's table, fetched the same way,
+matched Wikipedia's to the decimal. A new city missing from Wikipedia: add
+its code to GEOIDS, fetch its file, rerun `census`, then `build`.
 
 ## Modes
 
 - **Daily**: one city a day by the visitor's own date, the same for
   everyone; #1 is 28 November 2026. The order is a fixed shuffle of the
-  city ids (`ORDER_SEED`), so rebuilding with a different set of cities
-  changes which city falls on which day.
+  city ids (`ORDER_SEED`) after the days already served (`SERVED` in
+  app.js). A different set of cities reshuffles the days to come, so before
+  publishing one, list every day served so far in `SERVED`.
 - **Practice**: a random city, none repeated until all have come.
 
 Results, the streak and the mi/km choice stay in the visitor's browser
