@@ -1,0 +1,109 @@
+# Catalan–Castilian sound-change map (v1, Explore mode)
+
+A static interactive map. Five points stand for five Romance languages. Pick a sound change from the menu, and each point is coloured by whether that language underwent it. Click a point (or its label) to see example words with dictionary links.
+
+**All linguistic content lives in the CSV files in `data/`.** The code holds none, so you correct or extend the map by editing those files only.
+
+It is part of newton-liu.com: it lives in the website's repository at `~/newton-liu.com/catalan-map/`, is published at <https://newton-liu.com/catalan-map/>, and is listed on the Projects page. **This folder is the one to edit.**
+
+```
+index.html   page structure; the title and subtitle are near the top of <body>
+             (an empty subtitle is hidden); the title is repeated in <head>,
+             in <title> and og:title (the name link previews show)
+style.css    look and layout
+app.js       reads data/*.csv and draws the menu, panel and map
+data/        points.csv, categories.csv, changes.csv, words.csv
+SPEC.md      the build spec (v1, Explore mode): the rules the code follows
+```
+
+Leaflet 1.9 and PapaParse 5 load from a CDN, so the page needs an internet connection. There is no build step.
+
+## Run it locally
+
+Browsers refuse to load the CSV files when you double-click `index.html` (a `file://` page), so serve the folder instead. In Terminal:
+
+```bash
+cd ~/newton-liu.com/catalan-map
+python3 -m http.server
+```
+
+Then open <http://localhost:8000>. Press Ctrl-C in Terminal to stop the server. After you edit a CSV, reload the page to see the change. (The whole website's preview, `python3 tools/serve.py` from `~/newton-liu.com`, shows it too, at <http://localhost:8137/catalan-map/>.)
+
+## Edit the CSVs
+
+You can use Excel, Numbers, Google Sheets or a text editor. **Always save as CSV in UTF-8** so characters like ĕ, ʎ and ñ survive:
+
+- **Excel:** File ▸ Save As ▸ *CSV UTF-8 (Comma delimited) (.csv)*. Plain "CSV" turns ĕ, ʎ and ñ into `?`.
+- **Numbers:** File ▸ Export To ▸ CSV…, then under Advanced Options choose Text Encoding *Unicode (UTF-8)*.
+- **Google Sheets:** File ▸ Download ▸ *Comma-separated values (.csv)* (always UTF-8).
+
+Rules:
+
+- **Keep the columns.** Don't rename, reorder or delete them. You can add your own extra columns; the map ignores them.
+- **Empty cells are fine.** An empty cell shows as "—" (or is hidden in the selected-change panel).
+- **Status cells** in `changes.csv` must be `yes`, `no`, `unclear` or blank (blank = no data). Capitals are fine (`Yes`).
+- **`order`** in `categories.csv` and `changes.csv` is a number that sets the menu order. Changes are sorted within their category.
+- **A cell that contains a comma** must be wrapped in double quotes. Spreadsheet apps do this for you when they save.
+- `old_cas_form` and `old_cat_form` in `words.csv` are loaded but not shown yet. They are reserved for a later feature.
+
+### What each file holds
+
+| File | One row per | Columns |
+|---|---|---|
+| `points.csv` | variety | `id, language, city, lat, lng`. The `id` (e.g. `cat`) is the prefix of that variety's columns in the other files. `lat` and `lng` are decimal degrees (west and south are negative). |
+| `categories.csv` | menu group | `order, category_id, label, description` |
+| `changes.csv` | sound change (one map layer) | `order, change_id, name, detail, unit, category_id, period, description, source, note`, then one status column per variety id |
+| `words.csv` | example word of one change | `change_id, latin, gloss, derivation, note, old_cas_form, old_cat_form`, then `<id>_form, <id>_ipa, <id>_link` per variety |
+
+## Add a change
+
+1. In `changes.csv`, add a row with a new, unique `change_id` (short, no spaces, e.g. `au_o`).
+2. Set `category_id` to one of the ids in `categories.csv`, and give it an `order`.
+3. Fill in a status (`yes` / `no` / `unclear` / blank) under each variety column.
+4. Add its example words to `words.csv` (next section).
+
+The new change appears in the menu on reload. A link straight to it is `…/#change=<change_id>`.
+
+To add a menu group, add a row to `categories.csv` with a new `category_id`, a `label` and an `order`.
+
+## Add a word
+
+Add a row to `words.csv`:
+
+- `change_id`: the change it illustrates (must match a `change_id` in `changes.csv`).
+- `latin`, `gloss`, and optionally `derivation` and `note`.
+- For each variety: `<id>_form`, `<id>_ipa` (written without brackets, e.g. `aˈɾina`; the map adds `[ ]`) and `<id>_link` (a full `https://` dictionary URL).
+
+A word that illustrates several changes gets one row per change. In the popup it shows as `LATIN ‘gloss’ → form [ipa]`, with the link, derivation and note below.
+
+## Add a variety (a sixth point)
+
+1. `points.csv`: add a row with a new `id` (e.g. `ast`), `language`, `city`, `lat`, `lng`.
+2. `changes.csv`: add a column named exactly that id (`ast`) and fill in its statuses.
+3. `words.csv`: add three columns, `ast_form`, `ast_ipa` and `ast_link`.
+
+Add the new columns at the end of each file, so the existing columns keep their places. No code changes are needed. If a column is missing, the browser console says which one.
+
+## Data checks
+
+On load, the page checks the CSVs. If something is wrong, it shows a yellow notice in the sidebar and logs the full list in the browser console (View ▸ Developer ▸ JavaScript Console). It checks for:
+
+- a `change_id` in `words.csv` that isn't in `changes.csv`
+- a `category_id` in `changes.csv` that isn't in `categories.csv` (such changes are listed under "Uncategorised")
+- a status other than yes / no / unclear / blank (the point is drawn as No data)
+- a point without valid coordinates (it is not drawn)
+
+## Publish a change
+
+The map goes live with the rest of newton-liu.com (GitHub Pages, from the `main` branch of the website's repository). After editing, commit and push from `~/newton-liu.com`, or ask Claude to publish it:
+
+```bash
+cd ~/newton-liu.com
+git add catalan-map
+git commit -m "Sound-change map: <what changed>"
+git push
+```
+
+The live page updates a minute or two later. The repository is public, so everything in `data/` is readable by anyone, drafts included.
+
+The page is marked `noindex` (in `index.html`'s `<head>`) so search engines leave it alone while it is under construction. Delete that line when the content is final.

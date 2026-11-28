@@ -1,0 +1,6 @@
+order,category_id,label,description
+1,cas_only,Independent Castilian innovation,
+2,cas_por,Castilian innovation shared with Portuguese,
+3,cat_only,Independent Catalan innovation,
+4,cat_gallo,Catalan innovation shared with Occitan and/or French,
+5,cat_cas,Shared Catalan–Castilian innovation,

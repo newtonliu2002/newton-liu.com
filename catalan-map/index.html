@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catalan–Castilian Sound-Change Map — Newton Liu</title>
+  <meta name="description" content="An interactive map of sound changes in Catalan, Castilian and neighbouring Romance languages, with example words and dictionary links.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Newton Liu Photography">
+  <meta property="og:title" content="Catalan–Castilian Sound-Change Map — Newton Liu">
+  <meta property="og:description" content="An interactive map of sound changes in Catalan, Castilian and neighbouring Romance languages, with example words and dictionary links.">
+  <meta property="og:url" content="https://newton-liu.com/catalan-map/">
+  <meta property="og:image" content="https://newton-liu.com/images/_projects/catalan-map/1440/map.webp">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta property="og:image:alt" content="The sound-change map with F- > h- > Ø selected: Madrid marked as having undergone it, and its example words harina, hoja and hecho.">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- Under construction: kept out of search engines until the content is final. -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/png" sizes="64x64" href="../assets/favicon.png">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <!-- Shown only on narrow screens: collapses the bottom panel. -->
+      <button id="panel-toggle" type="button" aria-expanded="true" aria-controls="sidebar-body">
+        <span id="toggle-label">Choose a sound change.</span>
+        <span class="chevron" aria-hidden="true"></span>
+      </button>
+
+      <div id="sidebar-body">
+        <header class="masthead">
+          <!-- Edit the title and subtitle here (and the <title> and
+               og:title in <head>). An empty subtitle is hidden. -->
+          <h1>Catalan–Castilian <span class="nowrap">Sound-Change Map</span></h1>
+          <p class="subtitle"></p>
+          <p class="byline"><a href="../">Newton Liu</a></p>
+        </header>
+
+        <div id="notices" role="status"></div>
+
+        <form id="change-menu" aria-label="Sound changes">
+          <p class="loading">Loading data…</p>
+        </form>
+
+        <section id="change-panel" aria-live="polite" aria-label="Selected sound change"></section>
+
+        <section class="legend" aria-label="Legend">
+          <h2 class="section-label">Legend</h2>
+          <ul>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="#23395B" stroke="#FFFFFF" stroke-width="2"/></svg>
+              Underwent this change
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="#DCE3EA" stroke="#23395B" stroke-width="2"/></svg>
+              Did not
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="#FFFFFF" stroke="#23395B" stroke-width="2" stroke-dasharray="4 3"/></svg>
+              Unclear
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5" fill="none" stroke="#9AA5B1" stroke-width="2"/></svg>
+              No data
+            </li>
+          </ul>
+        </section>
+
+        <p class="caption">Points mark reference varieties, not where a change began or how far it spread.</p>
+      </div>
+    </aside>
+
+    <main id="map" aria-label="Map of reference varieties"></main>
+  </div>
+
+  <noscript><p class="noscript">This map needs JavaScript.</p></noscript>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

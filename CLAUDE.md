@@ -23,6 +23,8 @@ work.html                   the same collections as a grid of covers ("Index")
 about.html, contact.html    prose pages
 academia.html               a prose page waiting for Newton's words (academia.prose)
 projects.html               things built alongside the photography (eBird Explorer)
+catalan-map/                the Catalan–Castilian Sound-Change Map: a self-contained app with its
+                            own README.md, SPEC.md and data/*.csv (see its section)
 chess.html, chess-games.html   Chess: the tournament map and the games database (see "Chess")
 assets/chess-core.js, chess.js, chess.css, chess-map.js, chess-map.css   the Chess pages only
 tools/chess-eval.mjs        Stockfish analysis of the chess games → data/chess-eval.json
@@ -1706,6 +1708,63 @@ Ranking". Made like the eBird Site Ranking, but on this site:
 - Listed on projects.html (`#national-park-ranking`, keys
   `projects.parkranking.*`, Chinese in site.js) and in the Projects
   drop-down (NAV_MENUS). The blurb is my draft until he sends his own.
+
+## Catalan–Castilian Sound-Change Map (catalan-map/)
+
+Added 2026-11-28 at Newton's request ("i want this thing as a page under
+projects … file the code/github whatever together"): the interactive map
+for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
+**this folder is now the copy to edit**. Live at newton-liu.com/catalan-map/.
+
+- **Self-contained.** Its own index.html, style.css and app.js: no site.css
+  or site.js, no nav, no 中 / EN, no Black / White. A full-window Leaflet map
+  with a sidebar (a collapsible bottom panel under 700px). It reaches the
+  site only through the "Newton Liu" byline under its title (→ `../`) and
+  the site's favicon.
+- **SPEC.md is its contract** (v1, Explore mode). Its hard rules:
+  - **Never invent linguistic content.** That means word forms, glosses,
+    derivations, IPA, etymologies, categories, statuses, sources and notes,
+    in the code or in the CSVs. An empty cell shows "—".
+  - **Nothing hard-coded.** Varieties, changes and categories come from the
+    CSVs. A sixth point is a row in points.csv plus its columns
+    (`<id>` in changes.csv; `<id>_form`, `_ipa` and `_link` in words.csv).
+  - **Keep the CSV columns as they are.** Unknown extra columns are ignored.
+  - **Build only what the spec lists.** Story mode, the c. 1250 / today
+    toggle (`old_cas_form`, `old_cat_form`: loaded, not shown), the
+    word-differences tab and audio are "Later".
+- **The content is `data/*.csv`**, Newton's to write and correct.
+  README.md explains editing (save as CSV UTF-8), adding a change, a word
+  or a variety, and publishing. On load the page checks the data (unknown
+  change_id or category_id, a bad status, a point without coordinates) and
+  shows a sidebar notice; see the console for the full list.
+- **Exceptions to this site's conventions, inside this folder only:**
+  - Leaflet 1.9.4 (unpkg, SRI-pinned) and PapaParse 5.4.1 (cdnjs), from CDNs,
+    as the spec asks.
+  - Modern JS (const, arrow functions, async), not ES5-ish.
+  - The basemap is Esri's World Light Gray Canvas (keyless). CARTO Positron,
+    the spec's example, now needs an API key and serves a watermark without
+    one. Its credit line must stay visible.
+- **Title.** "Catalan–Castilian Sound-Change Map" (the spec's own name)
+  stands in for the spec's `[Project title]` placeholder. The subtitle is
+  empty, which hides it, until he writes one.
+- **`noindex`** while under construction; he drops it when the content is
+  final. It isn't in sitemap.xml (build.py lists root pages only).
+- **On Projects:** `#catalan-map`, keys `projects.catalanmap.*` (kicker
+  "Interactive map · 2026"), Chinese in ZH_EDIT, last in NAV_MENUS
+  "projects.html" as **"Sound-Change Map"** (no `zh`: project names stay
+  English). The menu label is short on purpose: the Projects drop-down
+  hangs from the tab's left edge (`:nth-child(n+6)` in site.css starts the
+  right-hung ones at Contact), and the full name widened it from 242px to
+  380px, past the window edge on every laptop width, which made every page
+  scroll sideways. **The blurb is my
+  draft from the spec until he sends his own.** The screenshot,
+  images/_projects/catalan-map/map.webp (+ 1440/), shows F- > h- > Ø with
+  Madrid's popup open; its 1440 copy is also the map page's og:image. Retake
+  both if the look changes: headless Chrome over CDP at 1440×900, 2× and 1×,
+  WebP.
+- **Testing:** `python3 tools/serve.py`, then localhost:8137/catalan-map/
+  (or `python3 -m http.server` inside the folder). It can't load from
+  file://. The acceptance tests are at the end of SPEC.md.
 
 ## Personal password (front door)
 

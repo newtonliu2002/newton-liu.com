@@ -67,7 +67,9 @@
       { label: "Photography Planner", href: "shoot-planner/" },
       { label: "Retreat Finder", href: "retreat-finder/" },
       { label: "Site Ranking", href: "https://ebird.newton-liu.com/site-ranking" },
-      { label: "National Park Ranking", zh: "国家公园排名", href: "national-park-ranking.html" }
+      { label: "National Park Ranking", zh: "国家公园排名", href: "national-park-ranking.html" },
+      // Short label: the full name made the menu run off the window (2026-11-28).
+      { label: "Sound-Change Map", href: "catalan-map/" }
     ],
     "journals": [
       { label: "Québec", zh: "魁北克", href: "journals/quebec/" }
@@ -247,7 +249,10 @@
     "projects.shootplanner.shot2": "拍摄点详情：当天逐小时的各层云量、雾和雨，对照日月的升落",
     "projects.shootplanner.shot3": "地图：每个拍摄点都标出它当天的最高分",
     "projects.retreatfinder.blurb": "一个为旅途寻找住处的工具。Claude 会搜索 Airbnb、VRBO、Booking.com 以及房东自己的网站，并逐一阅读每个房源。应用会根据一套精心整理的偏好为每个住处打分：景观、设计、工作空间、清静程度等。它会展示每项判断背后的依据，记住每一个被否决的住处及其原因，并追踪具体日期的价格。",
-    "projects.siteranking.blurb": "受热门美食排名应用 Beli 启发，这是一个为用户去过的 eBird 观鸟热点打造的个人排名系统。每次到访都会按鸟的质量、鸟种数量和体验打分；然后通过两两比较，把每个地点在所属档次内排出先后，让这份榜单说明哪些地方才是真正最好的。\n\n它与 eBird Explorer 一同运行，共用同一个登录。"
+    "projects.siteranking.blurb": "受热门美食排名应用 Beli 启发，这是一个为用户去过的 eBird 观鸟热点打造的个人排名系统。每次到访都会按鸟的质量、鸟种数量和体验打分；然后通过两两比较，把每个地点在所属档次内排出先后，让这份榜单说明哪些地方才是真正最好的。\n\n它与 eBird Explorer 一同运行，共用同一个登录。",
+    "projects.catalanmap.kicker": "交互地图 · 2026", "projects.catalanmap.status": "建设中", "projects.catalanmap.note": "无需密码",
+    "projects.catalanmap.blurb": "一张为一篇关于加泰罗尼亚语和卡斯蒂利亚语的语言学论文制作的交互地图。五个点代表五种罗曼语：加泰罗尼亚语、卡斯蒂利亚语、葡萄牙语、奥克语和法语。从菜单中选择一项音变，每个点会按该语言是否经历了这一音变着色；点击一个点，可以看到例词及其词典链接。",
+    "projects.catalanmap.shot1": "选中一项音变：每种语言按是否经历了它标出，并列出其中一种语言的例词及词典链接"
   };
 
   var ZH_PLACES = {

@@ -1,0 +1,9 @@
+order,change_id,name,detail,unit,category_id,period,description,source,note,cat,cas,por,occ,fra
+1,f_h,F- > h- > Ø,Initial /f/ → /h/ → Ø (Cast.),Initial consonants,cas_only,,,,,no,yes,no,no,no
+2,e_closed,Ĕ > ie in closed syllables,Ĕ → /je/ even in closed syllables (Cast.),Stressed vowels,cas_only,,,,,no,yes,no,no,no
+3,ly,-LY- > /x/,-LY-: /ʒ/ → /ʃ/ → /x/ in Cast.; /ʎ/ in Cat.,Clusters and yod,cas_only,,,,,no,yes,no,no,no
+4,ct,-CT- > /tʃ/,/kt/ → /jt/ → /tʃ/ (Cast.),Clusters and yod,cas_only,,,,"Occitan fach in some varieties is a parallel /tʃ/ outcome; Alibert records fait in southern Languedocien, including Toulouse.",no,yes,no,no,no
+5,pl,"PL- > /ʎ/, /ʃ/",PL- → historical /ʎ/ (Cast.); /ʃ/ (Port.),Initial consonants,cas_por,,,,"Different outcomes: Castilian historical /ʎ/, Portuguese /ʃ/.",no,yes,yes,no,no
+6,final_u,Loss of final -o/-u,Loss of final -o/-u,Unstressed vowels,cat_gallo,,,,,yes,no,no,yes,yes
+7,l_init,L- > /ʎ/,Initial /l/ → /ʎ/ (Cat.),Initial consonants,cat_only,,,,,yes,no,no,no,no
+8,nn,-NN- > /ɲ/,"Geminate -NN- → /ɲ/ (Cat., Cast.)",Intervocalic consonants,cat_cas,,,,,yes,yes,no,no,no
