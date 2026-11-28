@@ -1,16 +1,18 @@
 /* Demographics Guesser: guess the U.S. place from who lives there.
 
-   Two sets of places (SETS), both built by tools/build_data.py:
-   - Metro areas (the default): data/metros.json, the 50 largest metro
-     areas, each with the census's own 2020 shares for the whole metro.
-   - City limits: data/cities.json, the 50 largest cities by city limits.
-   Each place: name, state(s), region, population, coordinates (a metro's
-   pin is its first-named city) and `d`, the eight shares of the 2020
-   census race and ethnicity table, adding to 100.
+   One set of places, data/metros.json (built by tools/build_data.py): the
+   50 largest metro areas. Each has two views of the same place, switched
+   by Metro areas / City limits (VIEWS; Newton: the toggle shows the same
+   place): the whole metro's 2020 census shares, or its first-named city's
+   own, by its city limits (`city`). Each: name, state(s), region,
+   population, coordinates (the first-named city) and `d`, the eight shares
+   of the 2020 census race and ethnicity table, adding to 100. Switching
+   view keeps the game: same mystery place, same guesses.
 
    Two modes: Daily (one place a day, the same for everyone, by the
    visitor's own date) and Practice (a fresh place each time). Six guesses.
-   A wrong guess shows its distance, the direction to the answer and how
+   A wrong guess shows how far away the answer is (no direction: Newton,
+   2026-11-28, "makes it too easy") and how
    alike the two places' makeup is; hints unlock as guesses run out.
    Everything a visitor does stays in their browser (localStorage). */
 (() => {
@@ -27,27 +29,32 @@
     ['other', 'Other race'],
   ];
   const MAX_GUESSES = 6;
-  // The two sets of places. `served`: days already played keep their place
-  // when the set's places change: day 1, 2, ... in order, then the shuffle
-  // carries on with the rest. Before adding or removing places, list here
-  // every day served so far.
-  const SETS = {
+  // Days already played keep their place when the places change: day 1,
+  // 2, ... in order, then the shuffle carries on with the rest. Before
+  // adding or removing places, list here every day served so far.
+  const SERVED = [];
+  // The two views of each place.
+  const VIEWS = {
     metro: {
-      key: 'metro', file: 'data/metros.json', label: 'Metro areas',
-      noun: 'metro area', nouns: 'metro areas', mystery: 'Mystery metro area',
-      served: [],
+      key: 'metro', label: 'Metro areas',
+      noun: 'metro area', mystery: 'Mystery metro area',
+      pool: n => `For now: the ${n} largest metro areas.`,
+      placeholder: 'Type a city or metro area',
       popLabel: 'Population, 2025 estimate', pop: c => c.pop2025,
       popLine: c => `About ${c.pop2025.toLocaleString('en-US')} people (2025 estimate)`,
+      rankLine: n => `the ${n} largest metro area in the game`,
       sub: c => c.states.join('–'),
       title: c => `${c.name} metro area`,
       stateLabel: c => (c.states.length > 1 ? 'States' : 'State'),
     },
     city: {
-      key: 'city', file: 'data/cities.json', label: 'City limits',
-      noun: 'city', nouns: 'cities', mystery: 'Mystery city',
-      served: ['indianapolis-in'],
+      key: 'city', label: 'City limits',
+      noun: 'city', mystery: 'Mystery city',
+      pool: n => `For now: the main cities of the ${n} largest metro areas, by their own city limits.`,
+      placeholder: 'Type a city',
       popLabel: 'Population, 2020', pop: c => c.pop2020,
-      popLine: c => `${c.pop2020.toLocaleString('en-US')} people at the 2020 census`,
+      popLine: c => `${c.pop2020.toLocaleString('en-US')} people within the city limits at the 2020 census`,
+      rankLine: n => `the main city of the ${n} largest metro area in the game`,
       sub: c => c.state,
       title: c => `${c.name}, ${c.state}`,
       stateLabel: () => 'State',
@@ -64,8 +71,6 @@
   const DAY_ONE = Date.UTC(2026, 10, 28);
   const ORDER_SEED = 20261128;
   const STORE = 'demoguess_v1';
-  const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  const COMPASS_EMOJI = ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'];
   const TILES = {
     dark: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
     light: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
@@ -84,12 +89,13 @@
 
   // ---------------------------------------------------------------- state
 
-  let set = SETS.metro;   // the set being played
-  let sets = {};          // per set: { cities, byId }
+  let set = VIEWS.metro;  // the view being shown
+  let sets = {};          // per view: { cities, byId }, the same places and ids
   let cities = [], byId = {};
   let store = load();
-  // This set's own results: { daily, practice, stats, pstats }.
-  const S = () => store.by[set.key];
+  // The game's results: { daily, practice, stats, pstats }, one game for
+  // both views. (`by.city` holds results from before the views were joined.)
+  const S = () => store.by.metro;
   let game = null;        // { mode, day, target, guesses: [id], done, won }
   let shown = null;       // the guess whose shares are ticked on the chart
   let picked = null;      // a city chosen in the list, not yet guessed
@@ -108,7 +114,7 @@
         stats: s.stats || fresh().stats, pstats: s.pstats || fresh().pstats }) };
       delete s.daily; delete s.practice; delete s.stats; delete s.pstats;
     }
-    for (const k of Object.keys(SETS)) if (!s.by[k]) s.by[k] = fresh();
+    if (!s.by.metro) s.by.metro = fresh();
     return Object.assign({ units: 'mi', mode: 'daily', set: 'metro' }, s);
   }
   function save() {
@@ -124,18 +130,6 @@
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
     return 2 * 6371.0088 * Math.asin(Math.sqrt(h));
   }
-
-  // The direction from a to b along a line of constant bearing: on this
-  // (Mercator) map that is the straight line between them, so the arrow
-  // points where the eye looks.
-  function bearing(a, b) {
-    const p1 = rad(a.lat), p2 = rad(b.lat);
-    let dLon = rad(b.lon - a.lon);
-    if (Math.abs(dLon) > Math.PI) dLon -= Math.sign(dLon) * 2 * Math.PI;
-    const dPsi = Math.log(Math.tan(Math.PI / 4 + p2 / 2) / Math.tan(Math.PI / 4 + p1 / 2));
-    return (Math.atan2(dLon, dPsi) * 180 / Math.PI + 360) % 360;
-  }
-  const compassIndex = deg => Math.round(deg / 45) % 8;
 
   function fmtDistance(km) {
     const v = store.units === 'km' ? km : km / 1.609344;
@@ -177,7 +171,7 @@
     return a;
   }
   function dailyCity(day) {
-    const served = set.served.filter(id => byId[id]);
+    const served = SERVED.filter(id => byId[id]);
     const order = served.concat(shuffle(cities.map(c => c.id).sort(), seeded(ORDER_SEED)).filter(id => !served.includes(id)));
     return order[((day - 1) % order.length + order.length) % order.length];
   }
@@ -265,8 +259,8 @@
     document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.set === set.key)));
     $('#mystery-label').textContent = set.mystery;
     $('#legend-mystery').textContent = set.mystery;
-    $('#guess').placeholder = `Type a ${set.noun === 'metro area' ? 'city or metro area' : 'city'}`;
-    $('#pool-note').textContent = `For now: the ${cities.length} largest ${set.nouns}.`;
+    $('#guess').placeholder = set.placeholder;
+    $('#pool-note').textContent = set.pool(cities.length);
     document.querySelectorAll('[data-note]').forEach(n => { n.hidden = n.dataset.note !== set.key; });
     document.querySelectorAll('[data-units]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.units === store.units)));
     $('#round-label').textContent = game.mode === 'daily' ? `· #${game.day} · ${dayDate(game.day)}` : '· Practice';
@@ -339,18 +333,6 @@
     }
   }
 
-  function arrowSvg(deg, size) {
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 64 64');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.style.transform = `rotate(${deg}deg)`;
-    const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', size === 'small' ? 'M32 1 L38 11 L26 11 Z' : 'M32 2 L40 15 L24 15 Z');
-    svg.append(path);
-    return svg;
-  }
-
   function drawGuesses(target) {
     const ol = $('#guesses');
     ol.textContent = '';
@@ -364,22 +346,19 @@
       city.append(el('small', '', set.sub(c)));
       b.append(city);
       const dist = el('span', 'g-dist');
-      const dir = el('span', 'g-dir');
       if (right) {
-        dist.append('Found it');
-        dir.textContent = '✓';
+        dist.append('✓ Found it');
         b.setAttribute('aria-label', `Guess ${i + 1}: ${c.name}, ${c.state}. Correct.`);
       } else {
-        const km = distanceKm(c, target), deg = bearing(c, target), ci = compassIndex(deg);
+        const km = distanceKm(c, target);
         dist.append(fmtDistance(km));
         dist.append(el('small', '', `${alike(c, target)}% alike`));
-        dir.append(arrowSvg(deg, 'small'), document.createTextNode(COMPASS[ci]));
-        b.setAttribute('aria-label', `Guess ${i + 1}: ${c.name}, ${c.state}. ${fmtDistance(km)} away; the ${set.noun} is to the ${COMPASS[ci]}. Makeup ${alike(c, target)}% alike. Show its shares on the chart.`);
+        b.setAttribute('aria-label', `Guess ${i + 1}: ${c.name}, ${c.state}. ${fmtDistance(km)} away. Makeup ${alike(c, target)}% alike. Show its shares on the chart.`);
         b.setAttribute('aria-pressed', String(shown === id));
         b.title = 'Compare on the chart';
         b.addEventListener('click', () => { shown = shown === id ? null : id; draw(); });
       }
-      b.append(dist, dir);
+      b.append(dist);
       li.append(b);
       ol.append(li);
     });
@@ -403,14 +382,14 @@
     box.append(el('p', 'label', game.won ? (n === 1 ? 'First try' : `Found in ${n} of ${MAX_GUESSES}`) : 'Out of guesses'));
     box.append(el('h3', '', set.title(target)));
     const where = set.key === 'metro' ? ` It covers parts of ${target.state.replace(/ · /g, ', ').replace(/, ([^,]*)$/, ' and $1')}.` : '';
-    box.append(el('p', '', `${set.popLine(target)}; the ${ordinal(target.rank)} largest ${set.noun} in the game.` + (target.states && target.states.length > 1 ? where : '')));
+    box.append(el('p', '', `${set.popLine(target)}; ${set.rankLine(ordinal(target.rank))}.` + (set.key === 'metro' && target.states.length > 1 ? where : '')));
     const actions = el('div', 'actions');
     const wiki = el('a', 'btn', `${target.name} on Wikipedia ↗`);
     wiki.href = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(target.src.replace(/ /g, '_'));
     wiki.target = '_blank';
     wiki.rel = 'noopener';
     if (game.mode === 'practice') {
-      const next = el('button', 'btn primary', `Next ${set.noun}`);
+      const next = el('button', 'btn primary', 'Next place');
       next.type = 'button';
       next.addEventListener('click', () => { shown = null; startPractice(true); $('#guess').focus(); });
       actions.append(next, wiki);
@@ -435,16 +414,16 @@
   function nextDailyText() {
     const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const mins = Math.max(1, Math.round((next - now) / 6e4));
-    return `Next daily ${set.noun} in ${Math.floor(mins / 60)} h ${mins % 60} min.`;
+    return `Next daily place in ${Math.floor(mins / 60)} h ${mins % 60} min.`;
   }
 
   function copyResult(btn) {
     const target = byId[game.target];
-    const lines = [`Demographics Guesser #${game.day} · ${set.label} · ${game.won ? game.guesses.length : 'X'}/${MAX_GUESSES}`];
+    const lines = [`Demographics Guesser #${game.day} · ${game.won ? game.guesses.length : 'X'}/${MAX_GUESSES}`];
     for (const id of game.guesses) {
       if (id === game.target) { lines.push('🎯'); continue; }
       const c = byId[id];
-      lines.push(`${COMPASS_EMOJI[compassIndex(bearing(c, target))]} ${fmtDistance(distanceKm(c, target))}`);
+      lines.push(`❌ ${fmtDistance(distanceKm(c, target))}`);
     }
     lines.push('https://newton-liu.com/demographics-guesser/');
     const text = lines.join('\n');
@@ -473,6 +452,10 @@
     map = L.map('map', { zoomControl: false, attributionControl: true, minZoom: 3, maxZoom: 9,
       zoomSnap: 0.25, worldCopyJump: false, maxBounds: [[5, -175], [72, -40]], maxBoundsViscosity: 0.8 });
     L.control.zoom({ position: 'topright' }).addTo(map);
+    // A starting view at once: until a Leaflet map has one it adds no
+    // layers, and a map laid out with no size (a background tab) would
+    // otherwise never get one.
+    map.setView([38.5, -96.5], 4);
     setTiles();
     map.invalidateSize();
     // A map laid out before it has a size (a background tab) would open at
@@ -508,15 +491,12 @@
     game.guesses.forEach(id => {
       if (id === game.target) return;
       const c = byId[id];
-      const deg = bearing(c, target);
       const html = document.createElement('div');
-      // The label goes on the side away from the arrow, so the two never meet.
-      html.className = 'guess-pin' + (id === last && !game.done ? ' is-latest' : '') + (deg > 100 && deg < 260 ? ' label-up' : '');
-      const arrow = el('span', 'gp-arrow');
-      arrow.append(arrowSvg(deg));
+      // A dot and its distance only: no arrow, no direction (Newton, 2026-11-28).
+      html.className = 'guess-pin' + (id === last && !game.done ? ' is-latest' : '');
       const label = el('span', 'gp-label');
-      label.append(Object.assign(el('b'), { textContent: c.name }), ` · ${fmtDistance(distanceKm(c, target))} ${COMPASS[compassIndex(deg)]}`);
-      html.append(el('span', 'gp-dot'), arrow, label);
+      label.append(Object.assign(el('b'), { textContent: c.name }), ` · ${fmtDistance(distanceKm(c, target))}`);
+      html.append(el('span', 'gp-dot'), label);
       pins.push(L.marker([c.lat, c.lon], { icon: L.divIcon({ className: '', html, iconSize: [0, 0] }), interactive: false, keyboard: false }).addTo(map));
     });
     if (game.done) {
@@ -666,7 +646,7 @@
         const typed = $('#guess').value.trim();
         $('#form-msg').textContent = !typed ? `Type a ${set.noun}.`
           : matches(typed).length ? `Pick a ${set.noun} from the list.`
-          : `That isn't one of the ${cities.length} ${set.nouns} in the game.`;
+          : `That isn't one of the ${cities.length} places in the game.`;
         return;
       }
       guess(id);
@@ -687,15 +667,20 @@
   }
 
   function useSet(key) {
-    set = SETS[key] || SETS.metro;
+    set = VIEWS[key] || VIEWS.metro;
     ({ cities, byId } = sets[set.key]);
   }
 
+  // Another view of the same game: the mystery place and the guesses stay.
   function setSet(key) {
     store.set = key;
     save();
     useSet(key);
-    setMode(store.mode);
+    picked = null;
+    $('#guess').value = '';
+    $('#form-msg').textContent = '';
+    closeSuggest();
+    draw();
   }
 
   function wireSwitches() {
@@ -730,11 +715,17 @@
 
   async function start() {
     try {
-      await Promise.all(Object.values(SETS).map(async def => {
-        const res = await fetch(def.file, { cache: 'no-cache' });
-        const list = (await res.json()).cities;
-        sets[def.key] = { cities: list, byId: Object.fromEntries(list.map(c => [c.id, c])) };
+      const res = await fetch('data/metros.json', { cache: 'no-cache' });
+      const metros = (await res.json()).cities;
+      // The City limits view of each place: its first-named city's own name,
+      // state, population and shares, at the same pin; the metro's names
+      // still typeable.
+      const towns = metros.map(m => Object.assign({}, m, m.city, {
+        id: m.id, lat: m.lat, lon: m.lon, region: m.region, rank: m.rank,
+        states: [m.city.st], aliases: [m.name].concat(m.aliases || []),
       }));
+      const index = list => ({ cities: list, byId: Object.fromEntries(list.map(c => [c.id, c])) });
+      sets = { metro: index(metros), city: index(towns) };
     } catch (e) {
       $('#chart').replaceWith(el('p', 'form-msg', "Couldn't load the places. Try reloading the page."));
       return;

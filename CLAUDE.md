@@ -1808,7 +1808,7 @@ what city it is … if the guess is wrong, it would show what direction NSWE
 and how far in miles/km", under Projects; then "maybe build the top 30
 cities first", the top 50, and (his pick after my recommendation) **metro
 areas** from Wikipedia's "Metropolitan statistical area" list, with a
-**City limits** switch for the 50 largest cities ("do this").
+**City limits** switch ("do this") that shows the same place.
 Live at newton-liu.com/demographics-guesser/.
 
 - **Self-contained** like catalan-map/: its own index.html, style.css,
@@ -1820,38 +1820,45 @@ Live at newton-liu.com/demographics-guesser/.
   their credit line stays visible. `noindex` while under construction.
   **app.js and style.css carry `?v=`** (first 8 hex of sha256) in
   index.html: restamp after changing them, or browsers keep the old copy.
-- **Two sets** (`SETS` in app.js), switched at the top of the panel:
-  - **Metro areas** (default), data/metros.json: the 50 largest MSAs by
-    Wikipedia's 2025 estimates; every metro's shares are the Census
-    Bureau's 2020 table P2 for the metro as drawn in 2020
-    (data/census-metros-p2.json). Named by first city or `METRO_NAMES`
-    (Dallas–Fort Worth, Washington, D.C., Riverside–San Bernardino …),
-    with typeable `aliases`; pinned at the first-named city.
-  - **City limits**, data/cities.json: the 50 largest cities, shares from
-    each city's Wikipedia 2020 table (P2), or "Demographics of <city>";
+- **One set of places, two views** (`VIEWS` in app.js), switched at the
+  top of the panel. Newton: "the metro and city toggles should show the
+  same city/metro". The places are the 50 largest MSAs (data/metros.json,
+  by Wikipedia's 2025 estimates); switching keeps the game, the same
+  mystery place and guesses, and changes only the numbers and names:
+  - **Metro areas** (default): the Census Bureau's 2020 table P2 for the
+    metro as drawn in 2020 (data/census-metros-p2.json). Named by first
+    city or `METRO_NAMES` (Dallas–Fort Worth, Washington, D.C.,
+    Riverside–San Bernardino …), with typeable `aliases`.
+  - **City limits**: the metro's first-named city alone (`city` on each
+    metro): its Wikipedia 2020 table (P2), or "Demographics of <city>";
     else the Census Bureau's own table in data/census-p2.json (Phoenix, San
     Antonio, Fort Worth, Austin, Portland, Milwaukee, Mesa, Miami,
-    Minneapolis).
+    Minneapolis, Pittsburgh, Providence, Grand Rapids).
+  - Every pin is at the first-named city, so distances are the same in
+    both views; "% alike" uses the view's own numbers.
   - Newton OK'd the Census site, 2026-11-28. It refuses Python's client,
     so one plain curl per place; don't work around a refusal. Never
     estimated. tools/build_data.py and README.md have the commands.
 - **The map marks no place until it is guessed** (Newton, 2026-11-28:
   "a pin should only show up when the user types an answer"): guesses are
-  typed, with suggestions; there are no rings to click. A pin's label near
-  the map's edge sits inward (`edgeLabels()`).
-- **Play:** six guesses; a miss shows distance (mi / km), the direction
-  to the answer (8-point, along the map's straight line) and "% alike";
+  typed, with suggestions; there are no rings to click. A guess's pin is a
+  dot and a label (name · distance); no arrows (his ask). A label near the
+  map's edge sits inward (`edgeLabels()`).
+- **Play:** six guesses; a miss shows distance (mi / km) and "% alike".
+  **No direction** anywhere (Newton, 2026-11-28: "remove direction, makes
+  it too easy", though his first ask had NSWE); the share text is ❌ and
+  the distance per miss;
   population (metros: 2025 estimate; cities: 2020), region and state(s)
-  unlock after 2, 4 and 5 misses. Daily (#1 = 2026-11-28, a fixed shuffle
-  per set) and Practice, each set with its own results (localStorage
-  `demoguess_v1`, `by.metro` / `by.city`). Each set's `served` keeps the
-  days already played: list them before changing that set's places.
+  unlock after 2, 4 and 5 misses. Daily (#1 = 2026-11-28, a fixed shuffle)
+  and Practice, one game for both views (localStorage `demoguess_v1`,
+  `by.metro`). `SERVED` keeps the days already played: list them before
+  changing the places.
 - **On Projects:** `#demographics-guesser`, keys `projects.demoguesser.*`
   (kicker "Game · 2026"), Chinese in ZH_EDIT, last in NAV_MENUS as
   "Demographics Guesser". **The blurb is my draft until he sends his own.**
   The screenshot, images/_projects/demographics-guesser/game.webp (+ 1440/,
   also the og:image), is a practice round with Metro areas on (Houston,
-  guesses Denver and Atlanta): headless Chrome over CDP at 1440×900, 2× and
+  guesses Denver and Atlanta; pins with distances, no arrows): headless Chrome over CDP at 1440×900, 2× and
   1×, WebP.
 
 ## Personal password (front door)

@@ -1,50 +1,49 @@
-"""Build data/cities.json, the game's cities, from Wikipedia.
+"""Build data/metros.json, the game's places, from Wikipedia and the census.
 
     python3 -I demographics-guesser/tools/build_data.py fetch <cache-dir>
     python3 -I demographics-guesser/tools/build_data.py census <p2-dir>
-    python3 -I demographics-guesser/tools/build_data.py build <cache-dir> [50]
     python3 -I demographics-guesser/tools/build_data.py census-metros <p2-dir> <cache-dir>
     python3 -I demographics-guesser/tools/build_data.py metros <cache-dir> [50]
 
-The game has two sets: metro areas (the default, data/metros.json) and
-city limits (data/cities.json). The city commands come first below, the
-metro ones after.
+The game's places are the 50 largest metro areas. Each has two views
+(Newton, 2026-11-28: the Metro areas / City limits toggle shows the same
+place): the whole metro, and its first-named city by its own city limits.
 
 fetch  downloads into <cache-dir> (keep it outside the repo):
+         msa.json       "Metropolitan statistical area" (its table of the
+                        metro areas, largest first, with their codes)
          list.json      "List of United States cities by population"
          articles.json  every city on that list, redirects followed
          demog.json     the "Demographics of <city>" articles the city
                         articles point to, for cities whose own article has
                         no 2020 race table (New York, Houston, D.C. ...)
-         msa.json       "Metropolitan statistical area" (its table of the
-                        metro areas, largest first, with their codes)
-census reads census table P2 files downloaded by hand (see README.md:
-       one curl per city in GEOIDS into <p2-dir>/p2_<geoid>.json) and
-       writes data/census-p2.json, for the cities Wikipedia lacks.
-build  reads them and writes demographics-guesser/data/cities.json: the 50
-       (or the number given) largest cities whose table reads in full.
+census reads census table P2 files downloaded by hand (README.md: one
+       curl per city in GEOIDS into <p2-dir>/p2_<geoid>.json) and writes
+       data/census-p2.json, for the cities whose Wikipedia table is
+       incomplete.
 census-metros  reads each metro's table P2, downloaded by hand into
        <p2-dir>/m_<code>.json (README.md), and writes data/census-metros-p2.json.
 metros writes data/metros.json: the 50 (or the number given) largest metro
-       areas on Wikipedia's list, each with the census's own 2020 shares.
+       areas on Wikipedia's list, each with the census's own 2020 shares,
+       and `city`, its first-named city's.
 
-Where the numbers come from: each city's 2020 census race and ethnicity
-table on Wikipedia (the census's table P2, "Hispanic or Latino, and not
-Hispanic or Latino by race"). Every race is non-Hispanic and Hispanic or
-Latino is its own group, so the eight shares add up to 100%. A city whose
-table can't be read that way takes the Census Bureau's own table P2 from
-data/census-p2.json if it is there (Newton's OK, 2026-11-28: Phoenix, San
-Antonio, Fort Worth, Austin, Portland), and is otherwise left out and
-listed at the end, never guessed at. Plain client name, no contact
-details, a pause between requests.
+Where the numbers come from. A metro: the Census Bureau's 2020 table P2
+for the metro as drawn in 2020. A city: its 2020 census race and ethnicity
+table on Wikipedia (the same table P2, "Hispanic or Latino, and not
+Hispanic or Latino by race"), or "Demographics of <city>"; where that is
+incomplete, the Census Bureau's own table from data/census-p2.json
+(Newton's OK, 2026-11-28). Every race is non-Hispanic and Hispanic or
+Latino is its own group, so the eight shares add up to 100%. Nothing is
+estimated: a metro whose city has no complete table stops the build. Plain
+client name, no contact details, a pause between requests.
 """
 import json, math, re, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
 API = "https://en.wikipedia.org/w/api.php"
 UA = "DemographicsGuesserDataBuild/1.0 (static game data)"
-OUT = Path(__file__).resolve().parent.parent / "data" / "cities.json"
-CENSUS = OUT.parent / "census-p2.json"
+DATA = Path(__file__).resolve().parent.parent / "data"
+CENSUS = DATA / "census-p2.json"
 
 # Census place codes (state + place FIPS) of the cities whose Wikipedia
 # table is incomplete, keyed by the game's city id. Checked on reading by
@@ -55,6 +54,8 @@ GEOIDS = {
     # Added with the top 50 (2026-11-28):
     "milwaukee-wi": "5553000", "mesa-az": "0446000", "miami-fl": "1245000",
     "minneapolis-mn": "2743000",
+    # The first-named cities of metro areas, for the City limits view:
+    "pittsburgh-pa": "4261000", "providence-ri": "4459000", "grand-rapids-mi": "2634000",
 }
 P2 = {"total": "P2_001N", "hispanic": "P2_002N", "white": "P2_005N", "black": "P2_006N",
       "native": "P2_007N", "asian": "P2_008N", "pacific": "P2_009N", "other": "P2_010N",
@@ -448,9 +449,11 @@ def round_shares(shares):
     return {k: floor[k] / 10 for k in CATS}
 
 
-def build(cache, top=50):
-    """The `top` largest cities whose 2020 table can be read in full."""
-    cache, top = Path(cache), int(top)
+def read_cities(cache):
+    """Every city on Wikipedia's list whose 2020 table reads in full (or whose
+    census table is in data/census-p2.json), largest first, and the rest
+    with the reason they were left out."""
+    cache = Path(cache)
     lst = json.loads((cache / "list.json").read_text())
     articles = json.loads((cache / "articles.json").read_text())
     demog = json.loads((cache / "demog.json").read_text()) if (cache / "demog.json").exists() else {}
@@ -498,37 +501,13 @@ def build(cache, top=50):
             "rev": page["revid"] if via == "wikipedia" else None, "via": via,
         })
     cities.sort(key=lambda c: c["rank"])
-    left_out = [n for n, _ in skipped]
-    last_rank = cities[top - 1]["rank"] if len(cities) >= top else None
-    cities = cities[:top]
-    # Rank among the cities kept, so "the 30 largest" means 30 cities.
-    for i, c in enumerate(cities, 1):
-        c["rank"] = i
-    meta = {
-        "built": time.strftime("%Y-%m-%d"),
-        "list_revid": lst["parse"].get("revid"),
-        "source": "Wikipedia: each city's 2020 census race and ethnicity table (census table P2); "
-                  "where Wikipedia's is incomplete (via: census), the Census Bureau's own table P2 "
-                  "(data.census.gov, DECENNIALPL2020.P2); city list, populations and coordinates "
-                  "from 'List of United States cities by population'",
-        "cats": CATS,
-    }
-    OUT.write_text(json.dumps({"meta": meta, "cities": cities}, ensure_ascii=False, separators=(",", ":")))
-    print(f"{len(cities)} cities written to {OUT}")
-    print("from the Census Bureau's table:", ", ".join(c["name"] for c in cities if c["via"] == "census") or "none")
-    print(f"left out of the {top} (no complete 2020 table on Wikipedia):")
-    for r in rows:
-        if last_rank and r["rank"] > last_rank:
-            break
-        for name, why in skipped:
-            if name == r["name"]:
-                print(f"   #{r['rank']} {name} — {why}")
+    return lst, rows, cities, skipped
 
 
 # ------------------------------------------------------------------ metros
 
-CENSUS_METROS = OUT.parent / "census-metros-p2.json"
-METROS_OUT = OUT.parent / "metros.json"
+CENSUS_METROS = DATA / "census-metros-p2.json"
+METROS_OUT = DATA / "metros.json"
 
 # The 2020 census was tabulated on the 2020 metro areas. A metro whose code
 # changed in the 2023 redrawing (Wikipedia's list uses those) is looked up
@@ -599,7 +578,12 @@ def metros(cache, top=50):
     lst = json.loads((cache / "list.json").read_text())["parse"]["wikitext"]
     places = {(r["name"], r["st"]): r for r in list_rows(lst)}
     census = json.loads(CENSUS_METROS.read_text())["metros"]
-    out, missing = [], []
+    # Each metro's first-named city, by its own city limits: what the game's
+    # City limits view shows for that metro (Newton: the two views show the
+    # same place).
+    _, _, all_cities, _ = read_cities(cache)
+    city_of = {(c["name"], c["st"]): c for c in all_cities}
+    out, missing, no_city = [], [], []
     for rank, r in enumerate(msa_rows(msa["wikitext"])[:top], 1):
         c = census.get(r["code"])
         if not c:
@@ -612,6 +596,10 @@ def metros(cache, top=50):
             sys.exit(f"no coordinates for {lead}, {st}")
         n = c["counts"]
         names = [x.split("/")[0] for x in r["cities"]]
+        city = city_of.get((lead, st))
+        if not city:
+            no_city.append(f"{lead}, {st}")
+            continue
         out.append({
             "id": "m" + r["code"], "name": METRO_NAMES.get(r["code"], lead),
             "st": st, "states": r["states"],
@@ -624,6 +612,7 @@ def metros(cache, top=50):
                         if x != METRO_NAMES.get(r["code"], lead) and x not in DROP_ALIASES
                         and x != "Nashville-Davidson"],
             "official": r["title"], "wiki": r["article"], "src": r["article"], "via": "census",
+            "city": {k: city[k] for k in ("name", "st", "state", "pop2020", "pop2025", "d", "wiki", "src", "via")},
         })
     meta = {
         "built": time.strftime("%Y-%m-%d"), "msa_revid": msa.get("revid"),
@@ -633,12 +622,15 @@ def metros(cache, top=50):
                   "city in each metro's name, from 'List of United States cities by population'.",
         "cats": CATS,
     }
-    METROS_OUT.write_text(json.dumps({"meta": meta, "cities": out}, ensure_ascii=False, separators=(",", ":")))
-    print(f"{len(out)} metro areas written to {METROS_OUT}")
     if missing:
         print("no census table for:", "; ".join(missing))
+    if no_city:
+        sys.exit("no complete city-limits table for: " + "; ".join(no_city)
+                 + "\nAdd each one's place code to GEOIDS, fetch its p2_<code>.json, rerun census.")
+    METROS_OUT.write_text(json.dumps({"meta": meta, "cities": out}, ensure_ascii=False, separators=(",", ":")))
+    print(f"{len(out)} metro areas written to {METROS_OUT}")
 
 
 if __name__ == "__main__":
-    {"fetch": fetch, "census": census_p2, "build": build, "census-metros": census_metros,
+    {"fetch": fetch, "census": census_p2, "census-metros": census_metros,
      "metros": metros}[sys.argv[1]](*sys.argv[2:])

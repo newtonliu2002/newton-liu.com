@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Demographics Guesser — Newton Liu</title>
-  <meta name="description" content="A map game: guess the U.S. metro area, or city, from the racial and ethnic makeup of the people who live there. Each wrong guess shows how far away the answer is, and in which direction.">
+  <meta name="description" content="A map game: guess the U.S. metro area, or city, from the racial and ethnic makeup of the people who live there. Each wrong guess shows how far away the answer is.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Newton Liu Photography">
   <meta property="og:title" content="Demographics Guesser — Newton Liu">
-  <meta property="og:description" content="Guess the U.S. metro area, or city, from who lives there. Each wrong guess shows how far away it is, and in which direction.">
+  <meta property="og:description" content="Guess the U.S. metro area, or city, from who lives there. Each wrong guess shows how far away it is.">
   <meta property="og:url" content="https://newton-liu.com/demographics-guesser/">
   <meta property="og:image" content="https://newton-liu.com/images/_projects/demographics-guesser/1440/game.webp">
   <meta property="og:image:width" content="1440">
   <meta property="og:image:height" content="900">
-  <meta property="og:image:alt" content="Demographics Guesser: a mystery metro area's racial and ethnic makeup as bars, two wrong guesses with their distance and direction, and a map of the United States.">
+  <meta property="og:image:alt" content="Demographics Guesser: a mystery metro area's racial and ethnic makeup as bars, two wrong guesses with their distance, and a map of the United States.">
   <meta name="twitter:card" content="summary_large_image">
   <!-- Under construction: kept out of search engines for now. -->
   <meta name="robots" content="noindex">
@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=6c7a5930">
+  <link rel="stylesheet" href="style.css?v=57e115ee">
 </head>
 <body>
   <div id="app">
@@ -40,7 +40,7 @@
           </button>
         </div>
         <p class="byline"><a href="../">Newton Liu</a> <span aria-hidden="true">·</span> <a href="../projects.html#demographics-guesser">Projects</a></p>
-        <p class="lede">Which American place is this? The bars show who lives there. Each wrong guess tells you how far away it is, and in which direction.</p>
+        <p class="lede">Which American place is this? The bars show who lives there. Each wrong guess tells you how far away it is.</p>
       </header>
 
       <div class="controls" role="group" aria-label="Places, mode and units">
@@ -89,7 +89,7 @@
       <footer class="foot">
         <p id="stats" class="note"></p>
         <p class="note" data-note="metro">Data: the <a href="https://data.census.gov/table/DECENNIALPL2020.P2" target="_blank" rel="noopener">Census Bureau’s 2020 table</a> for each metro area as drawn in 2020; the list and the 2025 sizes from <a href="https://en.wikipedia.org/wiki/Metropolitan_statistical_area" target="_blank" rel="noopener">Wikipedia</a>. A metro’s pin is its first-named city.</p>
-        <p class="note" data-note="city" hidden>Data: <a href="https://en.wikipedia.org/wiki/List_of_United_States_cities_by_population" target="_blank" rel="noopener">Wikipedia</a>, from each city’s 2020 census table; where Wikipedia’s is incomplete, the <a href="https://data.census.gov/table/DECENNIALPL2020.P2" target="_blank" rel="noopener">Census Bureau’s own</a>.</p>
+        <p class="note" data-note="city" hidden>The same places as Metro areas, each shown by its first-named city alone. Data: each city’s 2020 census table on <a href="https://en.wikipedia.org/wiki/List_of_United_States_cities_by_population" target="_blank" rel="noopener">Wikipedia</a>; where Wikipedia’s is incomplete, the <a href="https://data.census.gov/table/DECENNIALPL2020.P2" target="_blank" rel="noopener">Census Bureau’s own</a>.</p>
         <p class="note"><span id="pool-note"></span></p>
       </footer>
     </aside>
@@ -99,6 +99,6 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="app.js?v=a2b03f57"></script>
+  <script src="app.js?v=3dfb17ed"></script>
 </body>
 </html>

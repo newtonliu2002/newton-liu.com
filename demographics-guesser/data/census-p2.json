@@ -136,6 +136,51 @@
     "other": 2136,
     "multi": 22538
    }
+  },
+  "pittsburgh-pa": {
+   "geoid": "4261000",
+   "name": "Pittsburgh city, Pennsylvania",
+   "counts": {
+    "total": 302971,
+    "hispanic": 11620,
+    "white": 187099,
+    "black": 68314,
+    "native": 475,
+    "asian": 19745,
+    "pacific": 96,
+    "other": 2081,
+    "multi": 13541
+   }
+  },
+  "providence-ri": {
+   "geoid": "4459000",
+   "name": "Providence city, Rhode Island",
+   "counts": {
+    "total": 190934,
+    "hispanic": 83815,
+    "white": 61917,
+    "black": 22429,
+    "native": 905,
+    "asian": 11359,
+    "pacific": 66,
+    "other": 2167,
+    "multi": 8276
+   }
+  },
+  "grand-rapids-mi": {
+   "geoid": "2634000",
+   "name": "Grand Rapids city, Michigan",
+   "counts": {
+    "total": 198917,
+    "hispanic": 32797,
+    "white": 114290,
+    "black": 36493,
+    "native": 659,
+    "asian": 4483,
+    "pacific": 70,
+    "other": 916,
+    "multi": 9209
+   }
   }
  }
 }

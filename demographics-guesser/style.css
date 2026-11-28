@@ -218,7 +218,7 @@ h1 {
 /* A guess: number, city, how far, which way, how alike. */
 .guesses { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
 .g {
-  display: grid; grid-template-columns: 22px 1fr auto auto; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px;
   padding: 8px 10px; border: 1px solid var(--hairline); cursor: pointer;
   background: transparent; text-align: left; width: 100%;
 }
@@ -229,16 +229,8 @@ h1 {
 .g-city small { display: block; color: var(--text-faint); font-family: var(--mono); font-size: var(--t-label); letter-spacing: .1em; text-transform: uppercase; }
 .g-dist { font-family: var(--mono); font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .g-dist small { display: block; color: var(--text-faint); font-size: var(--t-label); letter-spacing: .1em; text-transform: uppercase; }
-.g-dir {
-  width: 34px; height: 34px; display: grid; place-items: center;
-  border: 1px solid var(--hairline-strong); border-radius: 50%;
-  font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--text-dim);
-  position: relative;
-}
-.g-dir svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.g-dir svg path { fill: var(--accent); }
 .g.is-right { border-color: var(--accent); }
-.g.is-right .g-dir { border-color: var(--accent); color: var(--accent); font-size: 15px; }
+.g.is-right .g-dist { color: var(--accent); }
 .g-empty { border-style: dashed; cursor: default; color: var(--text-faint); }
 .g-empty:hover { background: transparent; }
 
@@ -270,18 +262,13 @@ h1 {
 }
 .leaflet-bar { border: 1px solid var(--hairline-strong) !important; box-shadow: none !important; }
 
-/* A guess on the map: a pin, an arrow toward the answer, and its distance. */
+/* A guess on the map: a dot, and a label with its distance. */
 .guess-pin { position: relative; pointer-events: none; }
 .guess-pin .gp-dot {
   position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px;
   border-radius: 50%; background: var(--text-dim); box-shadow: 0 0 0 2px var(--bg);
 }
 .guess-pin.is-latest .gp-dot { background: var(--accent); }
-.guess-pin .gp-arrow {
-  position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px;
-}
-.guess-pin .gp-arrow path { fill: var(--text-dim); }
-.guess-pin.is-latest .gp-arrow path { fill: var(--accent); }
 .guess-pin .gp-label {
   position: absolute; left: 50%; top: calc(50% + 12px); transform: translateX(-50%);
   white-space: nowrap; font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
@@ -289,7 +276,6 @@ h1 {
   padding: 1px 5px;
 }
 .guess-pin .gp-label b { font-weight: 500; }
-.guess-pin.label-up .gp-label { top: auto; bottom: calc(50% + 12px); }
 .guess-pin.edge-left .gp-label { transform: translateX(-10px); }
 .guess-pin.edge-right .gp-label { transform: translateX(calc(-100% + 10px)); }
 .answer-pin .gp-dot { background: var(--accent); width: 16px; height: 16px; margin: -8px 0 0 -8px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
