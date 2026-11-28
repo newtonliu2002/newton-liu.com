@@ -69,7 +69,8 @@
       { label: "Site Ranking", href: "https://ebird.newton-liu.com/site-ranking" },
       { label: "National Park Ranking", zh: "国家公园排名", href: "national-park-ranking.html" },
       // Short label: the full name made the menu run off the window (2026-11-28).
-      { label: "Sound-Change Map", href: "catalan-map/" }
+      { label: "Sound-Change Map", href: "catalan-map/" },
+      { label: "Demographics Guesser", href: "demographics-guesser/" }
     ],
     "journals": [
       { label: "Québec", zh: "魁北克", href: "journals/quebec/" }
@@ -252,7 +253,10 @@
     "projects.siteranking.blurb": "受热门美食排名应用 Beli 启发，这是一个为用户去过的 eBird 观鸟热点打造的个人排名系统。每次到访都会按鸟的质量、鸟种数量和体验打分；然后通过两两比较，把每个地点在所属档次内排出先后，让这份榜单说明哪些地方才是真正最好的。\n\n它与 eBird Explorer 一同运行，共用同一个登录。",
     "projects.catalanmap.kicker": "交互地图 · 2026", "projects.catalanmap.status": "建设中", "projects.catalanmap.note": "无需密码",
     "projects.catalanmap.blurb": "一张为一篇关于加泰罗尼亚语和卡斯蒂利亚语的语言学论文制作的交互地图。五个点代表五种罗曼语：加泰罗尼亚语、卡斯蒂利亚语、葡萄牙语、奥克语和法语。从菜单中选择一项音变，每个点会按该语言是否经历了这一音变着色；点击一个点，可以看到例词及其词典链接。",
-    "projects.catalanmap.shot1": "选中一项音变：每种语言按是否经历了它标出，并列出其中一种语言的例词及词典链接"
+    "projects.catalanmap.shot1": "选中一项音变：每种语言按是否经历了它标出，并列出其中一种语言的例词及词典链接",
+    "projects.demoguesser.kicker": "游戏 · 2026", "projects.demoguesser.status": "建设中", "projects.demoguesser.note": "无需密码",
+    "projects.demoguesser.blurb": "一个地图游戏。它给出一座美国城市在2020年人口普查中的种族和族裔构成，玩家来猜是哪座城市。每猜错一次，都会显示这座城市离所猜的城市有多远、在哪个方向，以及两座城市的人口构成有多相似；人口、地区和州会作为提示陆续出现。每天有一座所有人都相同的城市，也可以随时练习。目前收录的是在维基百科上有完整数据的30座最大城市。",
+    "projects.demoguesser.shot1": "练习模式中猜了两次：神秘城市的人口构成与亚特兰大的对比，地图上标出每次猜测的距离和方向"
   };
 
   var ZH_PLACES = {

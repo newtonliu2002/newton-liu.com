@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demographics Guesser — Newton Liu</title>
+  <meta name="description" content="A map game: guess the U.S. city from the racial and ethnic makeup of the people who live there. Each wrong guess shows how far away the city is, and in which direction.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Newton Liu Photography">
+  <meta property="og:title" content="Demographics Guesser — Newton Liu">
+  <meta property="og:description" content="Guess the U.S. city from who lives there. Each wrong guess shows how far away it is, and in which direction.">
+  <meta property="og:url" content="https://newton-liu.com/demographics-guesser/">
+  <meta property="og:image" content="https://newton-liu.com/images/_projects/demographics-guesser/1440/game.webp">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta property="og:image:alt" content="Demographics Guesser: a mystery city's racial and ethnic makeup as bars, two wrong guesses with their distance and direction, and a map of the United States.">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- Under construction: kept out of search engines for now. -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#121212">
+  <link rel="icon" type="image/png" sizes="64x64" href="../assets/favicon.png">
+  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+  <!-- The site's ground (Black / White), before the first paint. -->
+  <script>try{if(localStorage.getItem("theme")==="white"){document.documentElement.dataset.theme="light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content="#ffffff"}}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="panel" aria-label="Game">
+      <header class="masthead">
+        <div class="masthead-top">
+          <h1>Demographics Guesser</h1>
+          <button type="button" id="theme" class="square-toggle" aria-pressed="false" title="White background">
+            <span class="visually-hidden">White background</span>
+          </button>
+        </div>
+        <p class="byline"><a href="../">Newton Liu</a> <span aria-hidden="true">·</span> <a href="../projects.html#demographics-guesser">Projects</a></p>
+        <p class="lede">Which U.S. city is this? The bars show who lives there. Each wrong guess tells you how far away the city is, and in which direction.</p>
+      </header>
+
+      <div class="controls" role="group" aria-label="Mode and units">
+        <div class="seg" role="radiogroup" aria-label="Mode">
+          <button type="button" role="radio" data-mode="daily" aria-checked="true">Daily</button>
+          <button type="button" role="radio" data-mode="practice" aria-checked="false">Practice</button>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Units">
+          <button type="button" role="radio" data-units="mi" aria-checked="true">mi</button>
+          <button type="button" role="radio" data-units="km" aria-checked="false">km</button>
+        </div>
+      </div>
+
+      <section class="card" aria-labelledby="chart-title">
+        <div class="card-head">
+          <h2 id="chart-title" class="label">Mystery city <span id="round-label"></span></h2>
+          <p id="legend" class="legend" hidden>
+            <span class="key key-bar" aria-hidden="true"></span>Mystery city
+            <span class="key key-guess" aria-hidden="true"></span><span id="legend-guess">Your guess</span>
+          </p>
+        </div>
+        <ol id="chart" class="chart" aria-describedby="chart-note"></ol>
+        <p id="chart-note" class="note">Share of residents, 2020 census. Each race counts only people who aren't Hispanic or Latino; Hispanic or Latino people may be of any race.</p>
+        <ul id="hints" class="hints" aria-live="polite"></ul>
+      </section>
+
+      <section id="play" class="card" aria-label="Your guesses">
+        <form id="guess-form" autocomplete="off">
+          <label for="guess" class="label">Your guess <span id="guess-count"></span></label>
+          <div class="combo">
+            <input id="guess" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                   aria-controls="suggest" placeholder="Type a city, or pick one on the map" spellcheck="false">
+            <button type="submit" id="guess-btn">Guess</button>
+            <ul id="suggest" role="listbox" hidden></ul>
+          </div>
+          <p id="form-msg" class="form-msg" aria-live="polite"></p>
+        </form>
+        <div id="result" class="result" hidden aria-live="polite"></div>
+        <ol id="guesses" class="guesses" aria-label="Guesses so far"></ol>
+      </section>
+
+      <footer class="foot">
+        <p id="stats" class="note"></p>
+        <p class="note">Data: <a href="https://en.wikipedia.org/wiki/List_of_United_States_cities_by_population" target="_blank" rel="noopener">Wikipedia</a>, from each city’s 2020 census table. <span id="pool-note"></span></p>
+      </footer>
+    </aside>
+
+    <div id="map" role="region" aria-label="Map of the United States. Your guesses are marked on it; click a city's dot to choose it."></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>

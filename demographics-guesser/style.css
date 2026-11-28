@@ -1,0 +1,314 @@
+/* Demographics Guesser. Self-contained, but dressed in the site's look:
+   these tokens are copied from the :root blocks of ../assets/site.css
+   (Black by default, White when the site's switch says so). */
+
+:root {
+  color-scheme: dark;
+  --bg:          #121212;
+  --bg-raised:   #1c1c1c;
+  --panel:       #121212;
+  --hairline:        rgba(255,255,255,.12);
+  --hairline-soft:   rgba(255,255,255,.06);
+  --hairline-strong: rgba(255,255,255,.28);
+  --wash:        rgba(255,255,255,.06);
+  --text:        #ededea;
+  --text-body:   #cfcfcb;
+  --text-dim:    #a8a8a5;
+  --text-faint:  #8a8a87;
+  --accent:      #d4a453;
+  --accent-hover:#e0b566;
+  --on-accent:   #121212;
+  --warn:        #ffb4a2;
+  /* The chart: the mystery city's bars are plain ink, a guess is the accent. */
+  --bar:         #8a8a87;
+  --track:       rgba(255,255,255,.05);
+  --map-dot:     rgba(237,237,234,.55);
+  --sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --t-label: 11px;
+  --panel-w: 440px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg:          #ffffff;
+  --bg-raised:   #f2f1ee;
+  --panel:       #ffffff;
+  --hairline:        rgba(0,0,0,.12);
+  --hairline-soft:   rgba(0,0,0,.06);
+  --hairline-strong: rgba(0,0,0,.28);
+  --wash:        rgba(0,0,0,.05);
+  --text:        #16171b;
+  --text-body:   #2a2c31;
+  --text-dim:    #555860;
+  --text-faint:  #64676e;
+  --accent:      #8f621a;
+  --accent-hover:#7f5714;
+  --on-accent:   #ffffff;
+  --warn:        #a3321b;
+  --bar:         #8c8e94;
+  --track:       rgba(0,0,0,.045);
+  --map-dot:     rgba(22,23,27,.5);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text-body);
+  font: 15px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration-color: var(--hairline-strong); text-underline-offset: 3px; }
+a:hover { color: var(--text); text-decoration-color: currentColor; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ---- Layout: the game on the left, the map filling the rest ---------- */
+
+#app { display: flex; height: 100vh; height: 100dvh; }
+#panel {
+  width: var(--panel-w); flex: none;
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 28px 28px 24px;
+  border-right: 1px solid var(--hairline);
+  background: var(--panel);
+  display: flex; flex-direction: column; gap: 18px;
+}
+#map { flex: 1; min-width: 0; position: relative; background: var(--bg-raised); }
+
+@media (max-width: 760px) {
+  #app { flex-direction: column-reverse; height: auto; min-height: 100vh; }
+  #map { flex: none; height: 46vh; height: 46svh; position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--hairline); }
+  #panel { width: auto; overflow: visible; border-right: 0; padding: 20px 18px 28px; }
+}
+
+/* ---- Masthead ------------------------------------------------------- */
+
+.masthead-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 {
+  margin: 0; color: var(--text);
+  font-size: 24px; line-height: 1.2; font-weight: 500; letter-spacing: -.01em;
+}
+.byline, .label, .note, .legend, .seg button, .hints, .g-meta, .g-num, .form-msg {
+  font-family: var(--mono); font-size: var(--t-label); line-height: 16px;
+  text-transform: uppercase; letter-spacing: .14em;
+}
+.byline { margin: 6px 0 0; color: var(--text-faint); }
+.byline a { text-decoration: none; }
+.byline a:hover { color: var(--text); }
+.lede { margin: 14px 0 0; color: var(--text-dim); font-size: 14px; line-height: 1.55; }
+
+/* The site's Black / White square. */
+.square-toggle {
+  width: 14px; height: 14px; padding: 0; flex: none; cursor: pointer;
+  border: 1px solid var(--text-dim); background: transparent;
+}
+.square-toggle[aria-pressed="true"] { background: var(--text); border-color: var(--text); }
+.square-toggle:hover { border-color: var(--text); }
+
+/* ---- Controls ------------------------------------------------------- */
+
+.controls { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--hairline-strong); }
+.seg button {
+  border: 0; background: transparent; color: var(--text-dim);
+  padding: 6px 12px; cursor: pointer;
+}
+.seg button + button { border-left: 1px solid var(--hairline-strong); }
+.seg button:hover { background: var(--wash); color: var(--text); }
+.seg button[aria-checked="true"] { background: var(--text); color: var(--bg); }
+
+/* ---- Cards ------------------------------------------------------------ */
+
+.card { border-top: 1px solid var(--hairline); padding-top: 14px; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.label { margin: 0; color: var(--text-dim); font-weight: 400; }
+.label span { color: var(--text-faint); }
+.legend { margin: 0; color: var(--text-faint); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.key { display: inline-block; flex: none; }
+.key-bar { width: 12px; height: 8px; background: var(--bar); border-radius: 0 2px 2px 0; }
+.key-guess { width: 12px; height: 4px; background: var(--accent); border-radius: 0 2px 2px 0; margin-left: 8px; }
+
+/* The bars: one row per group, a fixed 0–100% scale so cities compare. */
+.chart { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.row {
+  display: grid; grid-template-columns: 9.6em 1fr; align-items: start; gap: 10px;
+}
+.row-name { color: var(--text-body); font-size: 13px; line-height: 18px; }
+.row-plot { position: relative; height: 26px; }
+/* The mystery city's bar on top; under it, a thin bar for the guess being
+   compared, so the two read side by side and the value label stays clear. */
+.row-track { position: absolute; left: 0; right: 0; top: 2px; height: 14px; background: var(--track); }
+.row-bar {
+  position: absolute; left: 0; top: 2px; height: 14px;
+  background: var(--bar);
+  border-radius: 0 4px 4px 0;      /* rounded at the data end, square at the baseline */
+  transition: width .5s cubic-bezier(.2,.7,.2,1);
+}
+.row-val {
+  position: absolute; top: 9px; transform: translateY(-50%);
+  font-family: var(--mono); font-size: 12px; line-height: 1; color: var(--text);
+  font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 7px;
+  transition: left .5s cubic-bezier(.2,.7,.2,1);
+}
+.row-guess {
+  position: absolute; left: 0; top: 19px; height: 4px;
+  background: var(--accent); border-radius: 0 2px 2px 0;
+  transition: width .35s ease;
+}
+.row-plot:hover .row-tip, .row:focus-within .row-tip { opacity: 1; }
+.row-tip {
+  position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 2;
+  background: var(--bg-raised); border: 1px solid var(--hairline-strong);
+  padding: 6px 9px; font-size: 12px; line-height: 1.4; color: var(--text-body);
+  white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s;
+}
+.row-tip b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .row-bar, .row-val, .row-guess { transition: none; }
+}
+
+.note { margin: 12px 0 0; color: var(--text-faint); text-transform: none; letter-spacing: .02em; font-size: 11.5px; line-height: 1.5; }
+.note a { color: var(--text-dim); }
+
+.hints { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; color: var(--text-faint); }
+.hints li { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--hairline-soft); padding-top: 6px; }
+.hints b { color: var(--text); font-weight: 400; letter-spacing: .06em; }
+.hints .locked b { color: var(--text-faint); }
+
+/* ---- Guessing ---------------------------------------------------------- */
+
+#guess-form { display: grid; gap: 8px; }
+.combo { position: relative; display: flex; }
+#guess {
+  flex: 1; min-width: 0;
+  background: var(--bg-raised); color: var(--text);
+  border: 1px solid var(--hairline-strong); border-right: 0;
+  padding: 10px 12px; font: 15px var(--sans); border-radius: 0;
+}
+#guess::placeholder { color: var(--text-faint); }
+#guess:focus { outline: none; border-color: var(--accent); }
+#guess-btn {
+  border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent);
+  padding: 0 16px; cursor: pointer; font-weight: 500;
+}
+#guess-btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+#guess-btn:disabled { opacity: .45; cursor: default; }
+#suggest {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 20;
+  list-style: none; margin: 0; padding: 4px 0;
+  background: var(--bg-raised); border: 1px solid var(--hairline-strong); border-top: 0;
+  max-height: 260px; overflow-y: auto;
+}
+#suggest li { padding: 7px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+#suggest li span { color: var(--text-faint); font-family: var(--mono); font-size: var(--t-label); letter-spacing: .12em; }
+#suggest li[aria-selected="true"], #suggest li:hover { background: var(--wash); color: var(--text); }
+#suggest li.is-used { color: var(--text-faint); cursor: default; }
+#suggest li.is-used span::after { content: " · guessed"; }
+.form-msg { margin: 0; min-height: 16px; color: var(--warn); text-transform: none; letter-spacing: .02em; }
+.form-msg:empty { min-height: 0; }
+
+/* A guess: number, city, how far, which way, how alike. */
+.guesses { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
+.g {
+  display: grid; grid-template-columns: 22px 1fr auto auto; align-items: center; gap: 10px;
+  padding: 8px 10px; border: 1px solid var(--hairline); cursor: pointer;
+  background: transparent; text-align: left; width: 100%;
+}
+.g:hover { background: var(--wash); }
+.g[aria-pressed="true"] { border-color: var(--accent); }
+.g-num { color: var(--text-faint); }
+.g-city { color: var(--text); min-width: 0; }
+.g-city small { display: block; color: var(--text-faint); font-family: var(--mono); font-size: var(--t-label); letter-spacing: .1em; text-transform: uppercase; }
+.g-dist { font-family: var(--mono); font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.g-dist small { display: block; color: var(--text-faint); font-size: var(--t-label); letter-spacing: .1em; text-transform: uppercase; }
+.g-dir {
+  width: 34px; height: 34px; display: grid; place-items: center;
+  border: 1px solid var(--hairline-strong); border-radius: 50%;
+  font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--text-dim);
+  position: relative;
+}
+.g-dir svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.g-dir svg path { fill: var(--accent); }
+.g.is-right { border-color: var(--accent); }
+.g.is-right .g-dir { border-color: var(--accent); color: var(--accent); font-size: 15px; }
+.g-empty { border-style: dashed; cursor: default; color: var(--text-faint); }
+.g-empty:hover { background: transparent; }
+
+.result { border: 1px solid var(--hairline-strong); padding: 14px; display: grid; gap: 10px; }
+.result h3 { margin: 0; color: var(--text); font-weight: 500; font-size: 20px; line-height: 1.25; }
+.result p { margin: 0; color: var(--text-dim); font-size: 14px; }
+.result .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.btn {
+  border: 1px solid var(--hairline-strong); background: transparent; color: var(--text);
+  padding: 7px 12px; cursor: pointer; font-family: var(--mono); font-size: var(--t-label);
+  letter-spacing: .14em; text-transform: uppercase; text-decoration: none; display: inline-block;
+}
+.btn:hover { background: var(--wash); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+.foot { margin-top: auto; border-top: 1px solid var(--hairline); padding-top: 4px; }
+
+/* ---- Map ------------------------------------------------------------------ */
+
+.leaflet-container { background: var(--bg-raised); font-family: var(--sans); }
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--bg) 80%, transparent) !important;
+  color: var(--text-faint) !important; font-size: 10px;
+}
+.leaflet-control-attribution a { color: var(--text-dim) !important; }
+.leaflet-bar a, .leaflet-bar a:hover {
+  background: var(--bg); color: var(--text); border-bottom-color: var(--hairline-strong);
+}
+.leaflet-bar { border: 1px solid var(--hairline-strong) !important; box-shadow: none !important; }
+
+/* Every city in the game: a small ring to click. */
+.city-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 1.5px solid var(--map-dot); background: transparent;
+  transition: transform .12s, border-color .12s;
+}
+.city-hit { display: grid; place-items: center; cursor: pointer; }
+.city-hit:hover .city-dot, .city-hit.is-picked .city-dot { border-color: var(--accent); transform: scale(1.35); }
+.city-hit.is-picked .city-dot { background: var(--accent); }
+.city-hit.is-guessed { display: none; }
+
+/* A guess on the map: a pin, an arrow toward the answer, and its distance. */
+.guess-pin { position: relative; pointer-events: none; }
+.guess-pin .gp-dot {
+  position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px;
+  border-radius: 50%; background: var(--text-dim); box-shadow: 0 0 0 2px var(--bg);
+}
+.guess-pin.is-latest .gp-dot { background: var(--accent); }
+.guess-pin .gp-arrow {
+  position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px;
+}
+.guess-pin .gp-arrow path { fill: var(--text-dim); }
+.guess-pin.is-latest .gp-arrow path { fill: var(--accent); }
+.guess-pin .gp-label {
+  position: absolute; left: 50%; top: calc(50% + 12px); transform: translateX(-50%);
+  white-space: nowrap; font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+  color: var(--text); background: color-mix(in srgb, var(--bg) 82%, transparent);
+  padding: 1px 5px;
+}
+.guess-pin .gp-label b { font-weight: 500; }
+.guess-pin.label-up .gp-label { top: auto; bottom: calc(50% + 12px); }
+.answer-pin .gp-dot { background: var(--accent); width: 16px; height: 16px; margin: -8px 0 0 -8px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.answer-pin .gp-label { color: var(--accent); top: calc(50% + 14px); }
+
+.leaflet-tooltip.city-tip {
+  background: var(--bg); color: var(--text); border: 1px solid var(--hairline-strong);
+  border-radius: 0; box-shadow: none; font: 12px var(--sans); padding: 4px 8px;
+}
+.leaflet-tooltip.city-tip::before { display: none; }
+
+/* A value inside the end of a long bar: near-black on the grey, both grounds. */
+.row-val.is-inside { color: #121212; padding-left: 0; }
+.result .label { color: var(--accent); }

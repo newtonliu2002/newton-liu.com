@@ -25,6 +25,8 @@ academia.html               a prose page waiting for Newton's words (academia.pr
 projects.html               things built alongside the photography (eBird Explorer)
 catalan-map/                the Catalan–Castilian Sound-Change Map: a self-contained app with its
                             own README.md, SPEC.md and data/*.csv (see its section)
+demographics-guesser/       Demographics Guesser, a map game: a self-contained page with its own
+                            README.md, data/cities.json and tools/build_data.py (see its section)
 chess.html, chess-games.html   Chess: the tournament map and the games database (see "Chess")
 assets/chess-core.js, chess.js, chess.css, chess-map.js, chess-map.css   the Chess pages only
 tools/chess-eval.mjs        Stockfish analysis of the chess games → data/chess-eval.json
@@ -1765,6 +1767,42 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
 - **Testing:** `python3 tools/serve.py`, then localhost:8137/catalan-map/
   (or `python3 -m http.server` inside the folder). It can't load from
   file://. The acceptance tests are at the end of SPEC.md.
+
+## Demographics Guesser (demographics-guesser/)
+
+Asked for 2026-11-28: "a map game called demographics guesser … present the
+racial demographics of a us city, and then the user would need to guess
+what city it is … if the guess is wrong, it would show what direction NSWE
+and how far in miles/km", under Projects; then "maybe build the top 30
+cities first". Live at newton-liu.com/demographics-guesser/.
+
+- **Self-contained** like catalan-map/: its own index.html, style.css,
+  app.js; no site.css, site.js, nav or 中 / EN. It wears the site's look by
+  copying its tokens (Geist, the Black and White grounds, the amber accent)
+  into its own style.css, follows the site's saved ground (localStorage
+  `theme`) and has the same square to switch it. Leaflet 1.9.4 (unpkg,
+  SRI-pinned) and Esri's Dark / Light Gray *Base* tiles (no city names);
+  their credit line stays visible. `noindex` while under construction.
+- **The data is `data/cities.json`**, built by `tools/build_data.py` from
+  Wikipedia: each city's 2020 census race and ethnicity table (P2: races
+  non-Hispanic, Hispanic or Latino its own group, adding to 100%), from the
+  city's article or "Demographics of <city>". A city whose table can't be
+  read in full is left out, never estimated. The 30 now are the 30 largest
+  with a complete table: Phoenix, San Antonio, Fort Worth, Austin and
+  Portland have none on Wikipedia (not in their history either). The
+  Census Bureau's own site turns scripted clients away; don't work around
+  it. README.md has the commands.
+- **Play:** six guesses; a miss shows distance (mi / km), the direction
+  to the answer (8-point, along the map's straight line) and "% alike";
+  population, region and state unlock after 2, 4 and 5 misses. Daily (#1 =
+  2026-11-28, a fixed shuffle) and Practice. All state in localStorage
+  `demoguess_v1`.
+- **On Projects:** `#demographics-guesser`, keys `projects.demoguesser.*`
+  (kicker "Game · 2026"), Chinese in ZH_EDIT, last in NAV_MENUS as
+  "Demographics Guesser". **The blurb is my draft until he sends his own.**
+  The screenshot, images/_projects/demographics-guesser/game.webp (+ 1440/,
+  also the og:image), is a practice round (Houston, guesses Denver and
+  Atlanta): headless Chrome over CDP at 1440×900, 2× and 1×, WebP.
 
 ## Personal password (front door)
 
