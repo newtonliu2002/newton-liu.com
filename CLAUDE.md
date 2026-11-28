@@ -1820,12 +1820,17 @@ cities first". Live at newton-liu.com/demographics-guesser/.
   non-Hispanic, Hispanic or Latino its own group, adding to 100%), from the
   city's article or "Demographics of <city>"; else the Census Bureau's own
   table P2 in data/census-p2.json (`"via": "census"`): Phoenix, San
-  Antonio, Fort Worth, Austin and Portland, whose Wikipedia tables are
-  incomplete (Newton OK'd the Census site, 2026-11-28; it refuses Python's
-  client, so one plain curl per city; don't work around a refusal). Never
-  estimated. The 30 are the true 30 largest. README.md has the commands.
+  Antonio, Fort Worth, Austin, Portland, Milwaukee, Mesa, Miami and
+  Minneapolis, whose Wikipedia tables are incomplete (Newton OK'd the
+  Census site, 2026-11-28; it refuses Python's client, so one plain curl
+  per city; don't work around a refusal). Never estimated. The game has
+  the true 50 largest (Newton: "expand to include the top 50 cities").
+  README.md has the commands.
   Daily keeps served days in `SERVED` (app.js): list them before changing
   the set of cities.
+- **The map marks no city until it is guessed** (Newton, 2026-11-28:
+  "a pin should only show up when the user types an answer"): guesses are
+  typed, with suggestions; there are no rings to click.
 - **Play:** six guesses; a miss shows distance (mi / km), the direction
   to the answer (8-point, along the map's straight line) and "% alike";
   population, region and state unlock after 2, 4 and 5 misses. Daily (#1 =
@@ -1836,7 +1841,7 @@ cities first". Live at newton-liu.com/demographics-guesser/.
   "Demographics Guesser". **The blurb is my draft until he sends his own.**
   The screenshot, images/_projects/demographics-guesser/game.webp (+ 1440/,
   also the og:image), is a practice round (Houston, guesses Denver and
-  Atlanta): headless Chrome over CDP at 1440×900, 2× and 1×, WebP.
+  Atlanta; retaken without the city rings): headless Chrome over CDP at 1440×900, 2× and 1×, WebP.
 
 ## Personal password (front door)
 

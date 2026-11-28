@@ -76,6 +76,66 @@
     "other": 4118,
     "multi": 45356
    }
+  },
+  "milwaukee-wi": {
+   "geoid": "5553000",
+   "name": "Milwaukee city, Wisconsin",
+   "counts": {
+    "total": 577222,
+    "hispanic": 116306,
+    "white": 186419,
+    "black": 218273,
+    "native": 2365,
+    "asian": 29969,
+    "pacific": 166,
+    "other": 2971,
+    "multi": 20753
+   }
+  },
+  "mesa-az": {
+   "geoid": "0446000",
+   "name": "Mesa city, Arizona",
+   "counts": {
+    "total": 504258,
+    "hispanic": 137490,
+    "white": 300502,
+    "black": 19819,
+    "native": 9754,
+    "asian": 12725,
+    "pacific": 1892,
+    "other": 2250,
+    "multi": 19826
+   }
+  },
+  "miami-fl": {
+   "geoid": "1245000",
+   "name": "Miami city, Florida",
+   "counts": {
+    "total": 442241,
+    "hispanic": 310472,
+    "white": 61829,
+    "black": 52447,
+    "native": 243,
+    "asian": 5789,
+    "pacific": 35,
+    "other": 2555,
+    "multi": 8871
+   }
+  },
+  "minneapolis-mn": {
+   "geoid": "2743000",
+   "name": "Minneapolis city, Minnesota",
+   "counts": {
+    "total": 429954,
+    "hispanic": 44513,
+    "white": 249581,
+    "black": 81088,
+    "native": 5184,
+    "asian": 24743,
+    "pacific": 171,
+    "other": 2136,
+    "multi": 22538
+   }
   }
  }
 }

@@ -72,7 +72,7 @@
           <label for="guess" class="label">Your guess <span id="guess-count"></span></label>
           <div class="combo">
             <input id="guess" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
-                   aria-controls="suggest" placeholder="Type a city, or pick one on the map" spellcheck="false">
+                   aria-controls="suggest" placeholder="Type a city" spellcheck="false">
             <button type="submit" id="guess-btn">Guess</button>
             <ul id="suggest" role="listbox" hidden></ul>
           </div>
@@ -88,7 +88,7 @@
       </footer>
     </aside>
 
-    <div id="map" role="region" aria-label="Map of the United States. Your guesses are marked on it; click a city's dot to choose it."></div>
+    <div id="map" role="region" aria-label="Map of the United States, with your guesses marked on it."></div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"

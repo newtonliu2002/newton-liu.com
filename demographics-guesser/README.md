@@ -12,7 +12,8 @@ construction).
 
 ## Files
 
-- `index.html`, `style.css`, `app.js`: the page. No build step. Leaflet
+- `index.html`, `style.css`, `app.js`: the page. No build step. The map
+  marks no city until it is guessed (Newton, 2026-11-28). Leaflet
   1.9.4 from unpkg (SRI-pinned) for the map; Esri's World Dark / Light
   Gray Base tiles (keyless, no city names), which follow the site's
   Black / White ground (localStorage `theme`, the site's own key).
@@ -38,11 +39,12 @@ python3 -I demographics-guesser/tools/build_data.py build <cache-dir> 30
 
 Keep `<cache-dir>` outside the repo. `fetch` downloads the list and every
 city's article (about 10 requests); `build` writes `data/cities.json` with
-the N largest cities whose table reads in full (30 for now) and prints the
+the N largest cities whose table reads in full (50 now) and prints the
 ones it skipped.
 
 **From the Census Bureau (2026-11-28, Newton's OK):** Phoenix, San Antonio,
-Fort Worth, Austin and Portland. Their Wikipedia tables leave groups out or
+Fort Worth, Austin and Portland; with the top 50, Milwaukee, Mesa, Miami and
+Minneapolis. Their Wikipedia tables leave groups out or
 mix definitions, and no earlier revision had a complete one. Their table P2
 came from data.census.gov, one plain request per city (it refuses Python's
 own client; don't work around that), saved as `p2_<geoid>.json`:

@@ -62,8 +62,8 @@
   let store = load();
   let game = null;        // { mode, day, target, guesses: [id], done, won }
   let shown = null;       // the guess whose shares are ticked on the chart
-  let picked = null;      // a city chosen on the map or in the list, not yet guessed
-  let map, tiles, dots = {}, pins = [];
+  let picked = null;      // a city chosen in the list, not yet guessed
+  let map, tiles, pins = [];
 
   function load() {
     try {
@@ -433,16 +433,23 @@
     L.control.zoom({ position: 'topright' }).addTo(map);
     setTiles();
     map.invalidateSize();
-    map.fitBounds(LOWER_48, { padding: [16, 16] });
-    for (const c of cities) {
-      const icon = L.divIcon({ className: 'city-hit', html: '<span class="city-dot"></span>', iconSize: [28, 28] });
-      const m = L.marker([c.lat, c.lon], { icon, keyboard: false, title: '' }).addTo(map);
-      m.bindTooltip(`${c.name}, ${c.st}`, { className: 'city-tip', direction: 'top', offset: [0, -10] });
-      m.on('click', () => pick(c.id));
-      dots[c.id] = m;
-    }
-    // On a phone the map is a band above the game; give it room to settle.
-    window.addEventListener('resize', () => map.invalidateSize());
+    // A map laid out before it has a size (a background tab) would open at
+    // its closest zoom; frame the country once it has one.
+    let framed = false;
+    const frame = () => {
+      map.invalidateSize();
+      const size = map.getSize();
+      if (!framed && size.x > 0 && size.y > 0) {
+        framed = true;
+        map.fitBounds(LOWER_48, { padding: [16, 16] });
+      }
+    };
+    frame();
+    // No marks for the cities themselves (Newton, 2026-11-28): a pin appears
+    // only where the player has guessed.
+    // Follow the map's own size (a window resize, a phone turned sideways).
+    if (window.ResizeObserver) new ResizeObserver(frame).observe(document.getElementById('map'));
+    else window.addEventListener('resize', frame);
   }
 
   function setTiles() {
@@ -450,36 +457,10 @@
     tiles = L.tileLayer(isLight() ? TILES.light : TILES.dark, { maxZoom: 16, attribution: TILE_CREDIT }).addTo(map);
   }
 
-  function pick(id) {
-    if (!game || game.done) return;
-    if (game.guesses.includes(id)) return;
-    picked = id;
-    const c = byId[id];
-    $('#guess').value = `${c.name}, ${c.st}`;
-    $('#form-msg').textContent = '';
-    closeSuggest();
-    markPicked();
-    $('#guess-btn').focus();
-  }
-
-  function markPicked() {
-    for (const [id, m] of Object.entries(dots)) {
-      const node = m.getElement();
-      if (node) node.classList.toggle('is-picked', id === picked);
-    }
-  }
-
   function drawMap(target, justGuessed) {
     if (!map) return;
     pins.forEach(p => p.remove());
     pins = [];
-    for (const [id, m] of Object.entries(dots)) {
-      const node = m.getElement();
-      if (node) {
-        node.classList.toggle('is-guessed', game.guesses.includes(id) || (game.done && id === game.target));
-        node.classList.toggle('is-picked', id === picked);
-      }
-    }
     const last = game.guesses[game.guesses.length - 1];
     game.guesses.forEach(id => {
       if (id === game.target) return;
@@ -576,7 +557,6 @@
     picked = id;
     $('#guess').value = `${c.name}, ${c.st}`;
     closeSuggest();
-    markPicked();
   }
   function resolveInput() {
     if (picked) {
@@ -592,7 +572,7 @@
 
   function wireForm() {
     const input = $('#guess');
-    input.addEventListener('input', () => { picked = null; markPicked(); $('#form-msg').textContent = ''; openSuggest(); });
+    input.addEventListener('input', () => { picked = null; $('#form-msg').textContent = ''; openSuggest(); });
     input.addEventListener('focus', () => { if (input.value && !picked) openSuggest(); });
     input.addEventListener('blur', () => setTimeout(closeSuggest, 120));
     input.addEventListener('keydown', e => {
@@ -620,9 +600,9 @@
       const id = resolveInput();
       if (!id) {
         const typed = $('#guess').value.trim();
-        $('#form-msg').textContent = !typed ? 'Type a city, or click one on the map.'
+        $('#form-msg').textContent = !typed ? 'Type a city.'
           : matches(typed).length ? 'Pick a city from the list.'
-          : `That isn't one of the ${cities.length} cities in the game. Pick one from the list, or a dot on the map.`;
+          : `That isn't one of the ${cities.length} cities in the game.`;
         return;
       }
       guess(id);

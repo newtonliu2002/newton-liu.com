@@ -40,6 +40,9 @@ CENSUS = OUT.parent / "census-p2.json"
 GEOIDS = {
     "phoenix-az": "0455000", "san-antonio-tx": "4865000", "fort-worth-tx": "4827000",
     "austin-tx": "4805000", "portland-or": "4159000",
+    # Added with the top 50 (2026-11-28):
+    "milwaukee-wi": "5553000", "mesa-az": "0446000", "miami-fl": "1245000",
+    "minneapolis-mn": "2743000",
 }
 P2 = {"total": "P2_001N", "hispanic": "P2_002N", "white": "P2_005N", "black": "P2_006N",
       "native": "P2_007N", "asian": "P2_008N", "pacific": "P2_009N", "other": "P2_010N",
