@@ -343,6 +343,16 @@ body {
 @media (max-width: 699px) {
   #app { flex-direction: column; }
 
+  /* Phones zoom in tenths of a level. There leaflet.css's `mix-blend-mode: plus-lighter` (meant to
+     add two tiles' soft edges up to solid) adds up wherever scaled tiles overlap by a fraction of
+     a pixel, which draws light hairlines along the tile edges. Blend normally instead, and draw each
+     tile 1px larger, so a neighbour's solid pixels lie under every soft edge. */
+  #map .leaflet-tile-container img.leaflet-tile {
+    mix-blend-mode: normal;
+    width: 257px !important;
+    height: 257px !important;
+  }
+
   #map {
     order: 0;
     flex: 1 1 auto;

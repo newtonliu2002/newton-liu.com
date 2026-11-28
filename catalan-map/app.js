@@ -27,7 +27,20 @@
     neutral: { radius: 8, weight: 2, color: '#8C97A3', fillColor: '#C4CBD2', fillOpacity: 1, dashArray: null },
   };
 
+  // Phones: the same breakpoint as the CSS's bottom panel.
+  const NARROW = window.matchMedia('(max-width: 699px)');
+  const PHONE_EDGE = 14;     // px kept clear between the points and the map's edges on a phone
+  const PHONE_MAX_ZOOM = 9;  // how close a phone's first view may come in
+  const PHONE_CLEAR_RANGE = 1.5; // zoom levels a phone may step out to keep labels off each other
+  const POINT_GAP = 28;      // px: never zoom out so far that two points' centres come closer than this
+  const PHONE_MIN_FIT = 200; // px: a shorter map (the panel open on a short screen) keeps its view
+  // A phone held sideways (or any narrow, short window): the bottom panel would leave the map a sliver,
+  // so it starts closed there.
+  const SHORT = window.matchMedia('(max-width: 699px) and (max-height: 499px)');
+
   const state = {
+    viewTouched: false,    // the reader has panned or zoomed the map themself
+    fitting: false,        // the code is moving the map (not the reader)
     points: [],            // points.csv rows, in file order
     categories: new Map(), // category_id -> category
     changes: new Map(),    // change_id -> change
@@ -331,6 +344,10 @@
   function initPanelToggle() {
     const button = $('#panel-toggle');
     const sidebar = $('#sidebar');
+    if (SHORT.matches) { // start closed, before the map measures itself
+      sidebar.classList.add('collapsed');
+      button.setAttribute('aria-expanded', 'false');
+    }
     button.addEventListener('click', () => {
       const collapsed = sidebar.classList.toggle('collapsed');
       button.setAttribute('aria-expanded', String(!collapsed));
@@ -345,7 +362,14 @@
   // ---------------------------------------------------------------- map
 
   function initMap() {
-    const map = L.map('map', { zoomControl: false });
+    // Tenth-of-a-level zoom steps on a phone, so the first view can fill the small map.
+    const map = L.map('map', { zoomControl: false, zoomSnap: NARROW.matches ? 0.1 : 1 });
+    map.on('dragstart', () => { state.viewTouched = true; });
+    map.on('zoomstart', () => { if (!state.fitting) state.viewTouched = true; });
+    // Arrow keys pan a focused map (Leaflet's keyboard handler); that is the reader moving it too.
+    map.getContainer().addEventListener('keydown', (event) => {
+      if (event.target === map.getContainer() && /^Arrow/.test(event.key)) state.viewTouched = true;
+    });
     L.control.zoom({ position: 'topright' }).addTo(map);
     // Esri World Light Gray Canvas: light and muted, free, no API key.
     // (CARTO Positron now needs an API key and serves a watermark without one.)
@@ -361,7 +385,7 @@
     const map = state.map;
     const placed = state.points.filter((p) => p.latlng);
     // Set the view first: Leaflet only draws layers (and gives them elements) once the map has one.
-    fitToPoints(placed);
+    quietly(() => fitToPoints(placed));
 
     placed.forEach((point) => {
       const marker = L.circleMarker(point.latlng, Object.assign({ className: 'pt-marker' }, MARKER_STYLE.neutral));
@@ -406,8 +430,16 @@
       state.markers.push({ point, marker });
     });
 
-    placeLabels();
-    map.on('zoomend resize', placeLabels);
+    relayout();
+    map.on('zoomend', () => { placeLabels(); });
+    map.on('resize', relayout);
+    NARROW.addEventListener('change', onBreakpoint);
+  }
+
+  /** Move the map from code, so it doesn't count as the reader moving it. */
+  function quietly(move) {
+    state.fitting = true;
+    try { move(); } finally { state.fitting = false; }
   }
 
   function fitToPoints(placed) {
@@ -418,30 +450,132 @@
         paddingTopLeft: [40, 40],
         paddingBottomRight: [Math.min(160, Math.round(width * 0.3)), 40], // room for labels on the right
         maxZoom: 8,
+        animate: false,
       });
     } else if (placed.length === 1) {
-      map.setView(placed[0].latlng, 6);
+      map.setView(placed[0].latlng, 6, { animate: false });
     } else {
-      map.setView([20, 0], 2);
+      map.setView([20, 0], 2, { animate: false });
     }
   }
 
-  // Labels go to the right of their point unless that hits another point or label
-  // (likely on a phone, or when points are close); then the first free side wins.
-  const LABEL_SIDES = [
-    { direction: 'right',  offset: [10, 0] },
-    { direction: 'left',   offset: [-10, 0] },
-    { direction: 'top',    offset: [0, -10] },
-    { direction: 'bottom', offset: [0, 10] },
-  ];
+  /**
+   * After the map, its size or its labels change. On a phone the view is fitted again
+   * (as tight as the labels allow) until the reader pans or zooms it themself, and never
+   * under an open popup. Wider screens keep their view; only the labels are placed again.
+   */
+  function relayout() {
+    const popupOpen = state.markers.some(({ marker }) => marker.isPopupOpen());
+    // A sliver of map under an open panel (a short screen): leave it exactly as it is, a map
+    // partly covered, and lay it out again when the panel closes.
+    const panelOpen = !$('#sidebar').classList.contains('collapsed');
+    if (NARROW.matches && panelOpen && state.map.getSize().y < PHONE_MIN_FIT) return;
+    if (NARROW.matches && !state.viewTouched && !popupOpen) fitNarrow();
+    else placeLabels();
+  }
 
-  function labelBox(direction, p, w, h) {
-    switch (direction) {
-      case 'left':   return [p.x - 10 - w, p.y - h / 2, p.x - 10, p.y + h / 2];
-      case 'top':    return [p.x - w / 2, p.y - 10 - h, p.x + w / 2, p.y - 10];
-      case 'bottom': return [p.x - w / 2, p.y + 10, p.x + w / 2, p.y + 10 + h];
-      default:       return [p.x + 10, p.y - h / 2, p.x + 10 + w, p.y + h / 2];
+  /** Crossing 700px wide: the labels gain or lose the city, and the view is fitted for the new layout. */
+  function onBreakpoint() {
+    const map = state.map;
+    map.options.zoomSnap = NARROW.matches ? 0.1 : 1;
+    map.invalidateSize(); // the layout just changed: take the new size now, keeping the view's centre
+    if (!NARROW.matches) {
+      if (!state.viewTouched) quietly(() => fitToPoints(state.points.filter((p) => p.latlng)));
+      // A view the reader moved on a phone may sit between zoom levels; wider screens use whole
+      // levels only (and have no seam fix), so round it, keeping the centre.
+      else if (map.getZoom() % 1) quietly(() => map.setView(map.getCenter(), Math.round(map.getZoom()), { animate: false }));
     }
+    refreshMarkers(); // relabels, then relays out
+  }
+
+  /**
+   * Phones: the tightest view, in tenth-of-a-level zoom steps, in which every label has a clear spot.
+   * It starts from a fit of the points alone and steps out until the labels fit.
+   */
+  function fitNarrow() {
+    const map = state.map;
+    const latlngs = state.markers.map(({ marker }) => marker.getLatLng());
+    if (latlngs.length < 2) { placeLabels(); return; }
+    const size = map.getSize();
+    const credit = map.attributionControl ? map.attributionControl.getContainer().offsetHeight : 0;
+    // A label beside a point reaches half its height above and below it: leave that much
+    // room at the top and bottom, so the top and bottom points can keep theirs beside them.
+    const tallest = Math.max(0, ...state.markers.map(({ marker }) => {
+      const node = marker.getTooltip() && marker.getTooltip().getElement();
+      return node ? node.offsetHeight : 0;
+    }));
+    const vertical = Math.max(PHONE_EDGE, Math.ceil(tallest / 2) + 4);
+    const padTopLeft = L.point(PHONE_EDGE, vertical);
+    const padBottomRight = L.point(PHONE_EDGE, vertical + credit); // and keep everything off the credit line
+    const bounds = L.latLngBounds(latlngs);
+    const tight = Math.min(map.getBoundsZoom(bounds, false, padTopLeft.add(padBottomRight)), PHONE_MAX_ZOOM);
+    const shift = padBottomRight.subtract(padTopLeft).divideBy(2);
+    const half = size.divideBy(2);
+    const step = map.options.zoomSnap || 0.1;
+    const lowest = Math.max(map.getMinZoom(), tight - 4);
+    // What matters, in order: no label on another point; every label inside the map and clear of
+    // its controls; then labels clear of each other. Stepping out shrinks the gaps between points
+    // without shrinking the labels, so it is only worth it for the first two, or (within
+    // PHONE_CLEAR_RANGE) for all three. On a map too short for that, labels may touch each other.
+    let clear = null, inside = null, safe = null, least = null;
+    for (let i = 0; tight - i * step >= lowest; i++) {
+      const z = Math.round((tight - i * step) / step) * step; // whole steps, no drift
+      const mid = map.project(bounds.getSouthWest(), z).add(map.project(bounds.getNorthEast(), z)).divideBy(2).add(shift);
+      const layout = layoutLabels((latlng) => map.project(latlng, z).subtract(mid).add(half));
+      const view = { z, mid, layout };
+      // Stepping out only brings the points closer: stop before any two run together.
+      if (i > 0 && closestPair(latlngs.map((latlng) => map.project(latlng, z))) < POINT_GAP) break;
+      const near = tight - z <= PHONE_CLEAR_RANGE + 1e-9;
+      if (near && layout.cover === 0 && layout.edges === 0 && layout.crowd === 0) { clear = view; break; }
+      if (!inside && layout.cover === 0 && layout.edges === 0) inside = view;
+      if (!safe && layout.cover === 0) safe = view;
+      if (!least || layout.cover < least.layout.cover) least = view;
+      if (!near && inside) break;
+    }
+    const pick = clear || inside || safe || least;
+    if (!pick) { placeLabels(); return; } // nothing could be tried (a degenerate map): keep the view
+    quietly(() => map.setView(map.unproject(pick.mid, pick.z), pick.z, { animate: false }));
+    placeLabels();
+  }
+
+  /** The shortest distance between any two of these pixel points. */
+  function closestPair(pts) {
+    let best = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) best = Math.min(best, pts[i].distanceTo(pts[j]));
+    }
+    return best;
+  }
+
+  // Where a label may sit, in order of preference: beside its point, then beside it but
+  // raised or lowered a little, then to a corner, then straight above or below it.
+  function labelSides(h) {
+    const sides = [{ direction: 'right', offset: [10, 0] }, { direction: 'left', offset: [-10, 0] }];
+    [Math.round(h / 4), Math.round(h / 2) + 2].forEach((lift) => {
+      sides.push(
+        { direction: 'right', offset: [10, -lift] }, { direction: 'right', offset: [10, lift] },
+        { direction: 'left', offset: [-10, -lift] }, { direction: 'left', offset: [-10, lift] });
+    });
+    sides.push({ direction: 'top', offset: [0, -10] }, { direction: 'bottom', offset: [0, 10] });
+    return sides;
+  }
+
+  // leaflet.css moves a tooltip 6px further out on the side it opens (room for an arrow
+  // this map hides); the layout has to count it.
+  const TIP_MARGIN = { right: [6, 0], left: [-6, 0], top: [0, -6], bottom: [0, 6] };
+
+  /** A label's box for a side, placed exactly as Leaflet 1.9 places a tooltip on a circle marker. */
+  function labelBox(side, p, w, h) {
+    const sub = { top: [w / 2, h], bottom: [w / 2, 0], left: [w, h / 2], right: [0, h / 2] }[side.direction];
+    const margin = TIP_MARGIN[side.direction];
+    const x = p.x - Math.round(sub[0]) + side.offset[0] + margin[0];
+    const y = p.y - Math.round(sub[1]) + side.offset[1] + margin[1];
+    return [x, y, x + w, y + h];
+  }
+
+  /** A box grown by `by` px on every side: labels keep a small gap from what they avoid. */
+  function grow(box, by) {
+    return [box[0] - by, box[1] - by, box[2] + by, box[3] + by];
   }
 
   function overlap(a, b) {
@@ -450,44 +584,171 @@
     return w > 0 && h > 0 ? w * h : 0;
   }
 
+  /** The zoom buttons and the credit line, in the map's own pixels. */
+  function controlBoxes() {
+    const container = state.map.getContainer();
+    const origin = container.getBoundingClientRect();
+    return Array.from(container.querySelectorAll('.leaflet-control'))
+      .map((c) => {
+        const r = c.getBoundingClientRect();
+        return [r.left - origin.left, r.top - origin.top, r.right - origin.left, r.bottom - origin.top];
+      })
+      .filter((b) => b[2] > b[0] && b[3] > b[1]);
+  }
+
+  /**
+   * Choose a side for every label, keeping it off the other points (above all), inside the map
+   * and clear of its controls, and off the other labels. Tries the points in four orders and
+   * keeps the best. `toPoint` maps a latlng to map pixels (the current view, or one being tried).
+   * Returns the choice and what is still wrong, in px²: `cover` (a label on another point, or a
+   * point off the map or under a control), `edges` (a label cut off or under a control) and
+   * `crowd` (labels on each other); `overlap` is their sum (0 = all clear). Moves nothing.
+   */
+  function layoutLabels(toPoint) {
+    const size = state.map.getSize();
+    const view = [0, 0, size.x, size.y];
+    const controls = controlBoxes();
+    const items = state.markers.map(({ marker }) => {
+      const tooltip = marker.getTooltip();
+      const node = tooltip && tooltip.getElement();
+      const p = toPoint(marker.getLatLng());
+      const r = marker.getRadius() + 3;
+      return {
+        tooltip, node, p,
+        w: node ? node.offsetWidth : 0,
+        h: node ? node.offsetHeight : 0,
+        dot: [p.x - r, p.y - r, p.x + r, p.y + r],
+      };
+    });
+
+    let points = 0; // a point itself off the map or under a control
+    items.forEach((it) => {
+      const area = (it.dot[2] - it.dot[0]) * (it.dot[3] - it.dot[1]);
+      points += area - overlap(it.dot, view);
+      controls.forEach((c) => { points += overlap(it.dot, c); });
+    });
+
+    const labelled = items.filter((it) => it.node);
+
+    // What is wrong with one label on one side, given the other labels' boxes; `score` weighs it.
+    const scoreAt = (it, side, otherLabels) => {
+      const box = labelBox(side, it.p, it.w, it.h);
+      const near = grow(box, 2);
+      const area = (near[2] - near[0]) * (near[3] - near[1]);
+      let cover = 0;
+      let edges = area - overlap(near, view);
+      let crowd = 0;
+      items.forEach((o) => { if (o !== it) cover += overlap(near, o.dot); });
+      controls.forEach((c) => { edges += overlap(near, c); });
+      otherLabels.forEach((t) => { crowd += overlap(near, t); });
+      return { side, box, near, cover, edges, crowd, score: cover * 40 + edges * 8 + crowd * 3 };
+    };
+
+    // A label's clean spots: on no other point, inside the map, clear of the controls. Whether a
+    // spot is clean doesn't depend on the other labels.
+    const clean = new Map(labelled.map((it) => [it,
+      labelSides(it.h).map((side) => scoreAt(it, side, [])).filter((s) => s.cover === 0 && s.edges === 0)]));
+    const allClean = labelled.every((it) => clean.get(it).length > 0);
+
+    // 1. If every label has clean spots, search them exhaustively (within a budget) for a layout in
+    //    which no two labels touch either. Fewest choices first; preferred spots first.
+    if (allClean) {
+      const order = labelled.slice().sort((a, b) => clean.get(a).length - clean.get(b).length);
+      const chosen = new Map();
+      let steps = 0;
+      const search = (k) => {
+        if (k === order.length) return true;
+        const it = order[k];
+        for (const spot of clean.get(it)) {
+          if (++steps > 20000) return false;
+          let free = true;
+          for (let j = 0; j < k && free; j++) free = overlap(spot.near, chosen.get(order[j]).box) === 0;
+          if (free) {
+            chosen.set(it, spot);
+            if (search(k + 1)) return true;
+          }
+        }
+        return false;
+      };
+      if (search(0)) {
+        return { cover: points, edges: 0, crowd: 0, overlap: points, choice: labelled.map((it) => [it, chosen.get(it).side]) };
+      }
+    }
+
+    // 2. Otherwise do the best possible: if every label has clean spots, choose only among those
+    //    (so labels may touch each other but never a point or an edge); else among all spots.
+    const spotsOf = (it) => (allClean ? clean.get(it).map((s) => s.side) : labelSides(it.h));
+    const bestSide = (it, otherLabels, current) => {
+      let pick = current || null;
+      for (const side of spotsOf(it)) {
+        if (pick && pick.score === 0) break;
+        const s = scoreAt(it, side, otherLabels);
+        if (!pick || s.score < pick.score) pick = s;
+      }
+      return pick;
+    };
+
+    // Start greedily in four orders; then repair: any label still overlapping something moves
+    // to its best spot given all the others, until nothing improves. Keep the best result.
+    const orders = [
+      (a, b) => b.p.x - a.p.x, // east first
+      (a, b) => a.p.x - b.p.x, // west first
+      (a, b) => a.p.y - b.p.y, // north first
+      (a, b) => b.p.y - a.p.y, // south first
+    ];
+    let best = null;
+    for (const order of orders) {
+      const placed = new Map(); // item -> { side, box, score }
+      labelled.slice().sort(order).forEach((it) => {
+        placed.set(it, bestSide(it, [...placed.values()].map((p) => p.box)));
+      });
+      const othersOf = (it) => labelled.filter((o) => o !== it).map((o) => placed.get(o).box);
+      for (let pass = 0; pass < 10; pass++) {
+        let improved = false;
+        labelled.forEach((it) => {
+          const others = othersOf(it);
+          const current = scoreAt(it, placed.get(it).side, others);
+          if (current.score === 0) return;
+          const pick = bestSide(it, others, current);
+          if (pick.score < current.score) { placed.set(it, pick); improved = true; }
+        });
+        if (!improved) break;
+      }
+      const sum = { score: 0, cover: 0, edges: 0, crowd: 0 };
+      labelled.forEach((it, i) => {
+        // Each pair of labels is counted once.
+        const s = scoreAt(it, placed.get(it).side, labelled.slice(i + 1).map((o) => placed.get(o).box));
+        sum.score += s.score; sum.cover += s.cover; sum.edges += s.edges; sum.crowd += s.crowd;
+      });
+      if (!best || sum.score < best.sum.score) best = { sum, choice: labelled.map((it) => [it, placed.get(it).side]) };
+      if (sum.score === 0) break;
+    }
+    const sum = best ? best.sum : { cover: 0, edges: 0, crowd: 0 };
+    const cover = points + sum.cover;
+    return { cover, edges: sum.edges, crowd: sum.crowd, overlap: cover + sum.edges + sum.crowd, choice: best ? best.choice : [] };
+  }
+
+  /** Lay the labels out for the current view; returns what still overlaps (0 = all clear). */
   function placeLabels() {
     const map = state.map;
-    if (!map || !state.markers.length) return;
-    const size = map.getSize();
-    const view = [0, 0, size.x, size.y];
-    const items = state.markers.map(({ marker }) => {
-      const p = map.latLngToContainerPoint(marker.getLatLng());
-      const r = marker.getRadius() + 3;
-      return { marker, p, dot: [p.x - r, p.y - r, p.x + r, p.y + r] };
-    });
-    const taken = [];
-    items.slice().sort((a, b) => b.p.x - a.p.x).forEach((item) => {
-      const tooltip = item.marker.getTooltip();
-      const node = tooltip && tooltip.getElement();
-      if (!node) return;
-      const w = node.offsetWidth;
-      const h = node.offsetHeight;
-      let best = null;
-      LABEL_SIDES.forEach((side) => {
-        if (best && best.score === 0) return;
-        const box = labelBox(side.direction, item.p, w, h);
-        let score = (w * h - overlap(box, view)) * 2; // off the edge of the map
-        items.forEach((other) => { if (other !== item) score += overlap(box, other.dot) * 4; });
-        taken.forEach((t) => { score += overlap(box, t); });
-        if (!best || score < best.score) best = { side, box, score };
-      });
-      taken.push(best.box);
-      if (tooltip.options.direction !== best.side.direction) {
-        tooltip.options.direction = best.side.direction;
-        tooltip.options.offset = best.side.offset;
-        tooltip.update();
+    if (!map || !state.markers.length) return 0;
+    const layout = layoutLabels((latlng) => map.latLngToContainerPoint(latlng));
+    layout.choice.forEach(([it, side]) => {
+      const options = it.tooltip.options;
+      const now = L.point(options.offset);
+      if (options.direction !== side.direction || now.x !== side.offset[0] || now.y !== side.offset[1]) {
+        options.direction = side.direction;
+        options.offset = side.offset;
+        it.tooltip.update();
       }
     });
+    return layout.overlap;
   }
 
   function labelNode(point, status) {
     const wrap = el('span', 'lbl');
-    wrap.append(el('span', 'lbl-name', placeLabel(point)));
+    // Phones show the language alone; the city stays in the popup and the marker's spoken name.
+    wrap.append(el('span', 'lbl-name', NARROW.matches ? shown(point.language) : placeLabel(point)));
     if (status) wrap.append(el('span', `lbl-status is-${status.key}`, status.short));
     return wrap;
   }
@@ -502,7 +763,7 @@
       if (status && status.key === 'yes') marker.bringToFront();
       if (marker.isPopupOpen()) marker.getPopup().update();
     });
-    placeLabels(); // label widths change with the status line
+    relayout(); // label sizes change with the status line
   }
 
   function popupNode(point) {

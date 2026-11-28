@@ -1760,8 +1760,22 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
     3. labels clear of each other, worth up to 1.5 levels of zooming out
        (`PHONE_CLEAR_RANGE`).
 
-    Only a map too short for that (a phone held sideways with the panel open:
-    about 150px tall) lets two labels touch.
+    It never zooms out so far that two points come within 28px
+    (`POINT_GAP`). A first version did, and the points ran together into
+    one blob on a sideways phone.
+  - **Short screens** (under 700px wide and under 500px tall: a phone held
+    sideways). The bottom panel starts closed (`SHORT`), because with it open
+    the map is only about 130px tall, too short for five two-line labels.
+    While the panel is open over a map shorter than 200px
+    (`PHONE_MIN_FIT`), the map is left exactly as it was, simply partly
+    covered, and laid out again when the panel closes. With the panel closed,
+    even a smaller map is still fitted.
+  - **Tile seams.** At tenth-of-a-level zooms, leaflet.css's
+    `mix-blend-mode: plus-lighter` on tiles drew light hairlines along the
+    tile edges. That rule adds colour wherever scaled tiles overlap by a
+    fraction of a pixel. The phone CSS sets `mix-blend-mode: normal` and draws
+    each tile 257px (a 1px overlap). Don't enlarge tiles while plus-lighter is
+    on: the overlaps add up to white lines.
   - **Labels** (`layoutLabels`): 12 spots per label:
     - right, left;
     - raised or lowered by a quarter or a half of the label's height;
@@ -1769,8 +1783,17 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
 
     First an exact, budgeted search over each label's clean spots; failing
     that, a greedy pass plus repair. `labelBox` copies Leaflet 1.9's tooltip
-    placement, including leaflet.css's 6px margin. A sweep of 465 window,
-    change and panel states found no label on a point.
+    placement, including leaflet.css's 6px margin.
+
+    A headless-Chrome sweep on 2026-11-28 covered 27 window sizes × 9 states
+    × panel open and closed, plus resizes, arrow keys and popups: 465
+    layouts. It found no label on a point, no points run together, and no
+    city on a phone label. Labels touched each other only:
+    - at 280px wide;
+    - under an open panel on a short screen.
+
+    In headless Chrome, give every test page its own query string: a
+    hash-only navigation can hang the DevTools call.
   - **Refits:** after a change is picked, the panel toggles, the window
     resizes or the width crosses 700px, but only until the reader drags,
     zooms or arrow-keys the map (`viewTouched`), and never while a popup is
