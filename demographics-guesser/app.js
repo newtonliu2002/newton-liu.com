@@ -1,13 +1,17 @@
-/* Demographics Guesser: guess the U.S. city from who lives there.
+/* Demographics Guesser: guess the U.S. place from who lives there.
 
-   data/cities.json (built by tools/build_data.py from Wikipedia) holds the
-   cities: name, state, region, 2020 population, coordinates and `d`, the
-   eight shares of the 2020 census race and ethnicity table, adding to 100.
+   Two sets of places (SETS), both built by tools/build_data.py:
+   - Metro areas (the default): data/metros.json, the 50 largest metro
+     areas, each with the census's own 2020 shares for the whole metro.
+   - City limits: data/cities.json, the 50 largest cities by city limits.
+   Each place: name, state(s), region, population, coordinates (a metro's
+   pin is its first-named city) and `d`, the eight shares of the 2020
+   census race and ethnicity table, adding to 100.
 
-   Two modes: Daily (one city a day, the same for everyone, by the
-   visitor's own date) and Practice (a fresh city each time). Six guesses.
+   Two modes: Daily (one place a day, the same for everyone, by the
+   visitor's own date) and Practice (a fresh place each time). Six guesses.
    A wrong guess shows its distance, the direction to the answer and how
-   alike the two cities' makeup is; hints unlock as guesses run out.
+   alike the two places' makeup is; hints unlock as guesses run out.
    Everything a visitor does stays in their browser (localStorage). */
 (() => {
   'use strict';
@@ -23,20 +27,42 @@
     ['other', 'Other race'],
   ];
   const MAX_GUESSES = 6;
+  // The two sets of places. `served`: days already played keep their place
+  // when the set's places change: day 1, 2, ... in order, then the shuffle
+  // carries on with the rest. Before adding or removing places, list here
+  // every day served so far.
+  const SETS = {
+    metro: {
+      key: 'metro', file: 'data/metros.json', label: 'Metro areas',
+      noun: 'metro area', nouns: 'metro areas', mystery: 'Mystery metro area',
+      served: [],
+      popLabel: 'Population, 2025 estimate', pop: c => c.pop2025,
+      popLine: c => `About ${c.pop2025.toLocaleString('en-US')} people (2025 estimate)`,
+      sub: c => c.states.join('–'),
+      title: c => `${c.name} metro area`,
+      stateLabel: c => (c.states.length > 1 ? 'States' : 'State'),
+    },
+    city: {
+      key: 'city', file: 'data/cities.json', label: 'City limits',
+      noun: 'city', nouns: 'cities', mystery: 'Mystery city',
+      served: ['indianapolis-in'],
+      popLabel: 'Population, 2020', pop: c => c.pop2020,
+      popLine: c => `${c.pop2020.toLocaleString('en-US')} people at the 2020 census`,
+      sub: c => c.state,
+      title: c => `${c.name}, ${c.state}`,
+      stateLabel: () => 'State',
+    },
+  };
   // A hint shows once this many guesses have missed.
-  const HINTS = [
-    { after: 2, label: 'Population, 2020', value: c => c.pop2020.toLocaleString('en-US') },
+  const hints = () => [
+    { after: 2, label: set.popLabel, value: c => set.pop(c).toLocaleString('en-US') },
     { after: 4, label: 'Region', value: c => c.region },
-    { after: 5, label: 'State', value: c => c.state },
+    { after: 5, label: set.stateLabel(byId[game.target]), value: c => c.state },
   ];
-  // Daily puzzle #1 is 28 November 2026. The order of the cities is a fixed
-  // shuffle, so everyone gets the same city on the same date.
+  // Daily puzzle #1 is 28 November 2026. The order of the places is a fixed
+  // shuffle, so everyone gets the same place on the same date.
   const DAY_ONE = Date.UTC(2026, 10, 28);
   const ORDER_SEED = 20261128;
-  // Days already played keep their city when the set of cities changes:
-  // day 1, 2, ... in order, then the shuffle carries on with the rest.
-  // When cities are added or removed, first list here every day served so far.
-  const SERVED = ['indianapolis-in'];
   const STORE = 'demoguess_v1';
   const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const COMPASS_EMOJI = ['⬆️', '↗️', '➡️', '↘️', '⬇️', '↙️', '⬅️', '↖️'];
@@ -58,23 +84,32 @@
 
   // ---------------------------------------------------------------- state
 
+  let set = SETS.metro;   // the set being played
+  let sets = {};          // per set: { cities, byId }
   let cities = [], byId = {};
   let store = load();
+  // This set's own results: { daily, practice, stats, pstats }.
+  const S = () => store.by[set.key];
   let game = null;        // { mode, day, target, guesses: [id], done, won }
   let shown = null;       // the guess whose shares are ticked on the chart
   let picked = null;      // a city chosen in the list, not yet guessed
   let map, tiles, pins = [];
 
+  function fresh() {
+    return { daily: {}, practice: null,
+      stats: { played: 0, won: 0, streak: 0, best: 0, lastWon: null }, pstats: { played: 0, won: 0 } };
+  }
   function load() {
-    try {
-      const s = JSON.parse(localStorage.getItem(STORE) || '{}');
-      return Object.assign({ units: 'mi', mode: 'daily', daily: {}, practice: null,
-        stats: { played: 0, won: 0, streak: 0, best: 0, lastWon: null },
-        pstats: { played: 0, won: 0 } }, s);
-    } catch (e) {
-      return { units: 'mi', mode: 'daily', daily: {}, practice: null,
-        stats: { played: 0, won: 0, streak: 0, best: 0, lastWon: null }, pstats: { played: 0, won: 0 } };
+    let s = {};
+    try { s = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { /* unreadable: start over */ }
+    // Before the two sets, results were kept at the top level, for cities.
+    if (!s.by) {
+      s.by = { city: Object.assign(fresh(), { daily: s.daily || {}, practice: s.practice || null,
+        stats: s.stats || fresh().stats, pstats: s.pstats || fresh().pstats }) };
+      delete s.daily; delete s.practice; delete s.stats; delete s.pstats;
     }
+    for (const k of Object.keys(SETS)) if (!s.by[k]) s.by[k] = fresh();
+    return Object.assign({ units: 'mi', mode: 'daily', set: 'metro' }, s);
   }
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify(store)); } catch (e) { /* private mode */ }
@@ -142,7 +177,7 @@
     return a;
   }
   function dailyCity(day) {
-    const served = SERVED.filter(id => byId[id]);
+    const served = set.served.filter(id => byId[id]);
     const order = served.concat(shuffle(cities.map(c => c.id).sort(), seeded(ORDER_SEED)).filter(id => !served.includes(id)));
     return order[((day - 1) % order.length + order.length) % order.length];
   }
@@ -151,7 +186,7 @@
 
   function startDaily() {
     const day = today();
-    const saved = store.daily[day];
+    const saved = S().daily[day];
     game = { mode: 'daily', day, target: dailyCity(day),
       guesses: saved ? saved.guesses.filter(id => byId[id]) : [], done: false, won: false };
     settle(false);
@@ -159,7 +194,7 @@
   }
 
   function startPractice(fresh) {
-    const p = store.practice;
+    const p = S().practice;
     if (!fresh && p && byId[p.target]) {
       game = { mode: 'practice', target: p.target, guesses: p.guesses.filter(id => byId[id]), done: false, won: false };
       settle(false);
@@ -169,7 +204,7 @@
       if (!bag.length) bag = shuffle(cities.map(c => c.id), Math.random);
       if (p && bag[0] === p.target && bag.length > 1) bag.push(bag.shift());
       const target = bag.shift();
-      store.practice = { target, guesses: [], bag };
+      S().practice = { target, guesses: [], bag };
       save();
       game = { mode: 'practice', target, guesses: [], done: false, won: false };
     }
@@ -181,9 +216,9 @@
     game.won = game.guesses.includes(game.target);
     game.done = game.won || game.guesses.length >= MAX_GUESSES;
     if (game.mode === 'daily') {
-      store.daily[game.day] = { guesses: game.guesses, done: game.done, won: game.won };
+      S().daily[game.day] = { guesses: game.guesses, done: game.done, won: game.won };
       if (counting && game.done) {
-        const s = store.stats;
+        const s = S().stats;
         s.played++;
         if (game.won) {
           s.won++;
@@ -195,10 +230,10 @@
         }
       }
     } else {
-      store.practice.guesses = game.guesses;
+      S().practice.guesses = game.guesses;
       if (counting && game.done) {
-        store.pstats.played++;
-        if (game.won) store.pstats.won++;
+        S().pstats.played++;
+        if (game.won) S().pstats.won++;
       }
     }
     save();
@@ -207,7 +242,7 @@
   function guess(id) {
     if (!game || game.done) return;
     const msg = $('#form-msg');
-    if (!byId[id]) { msg.textContent = 'Pick a city from the list.'; return; }
+    if (!byId[id]) { msg.textContent = `Pick a ${set.noun} from the list.`; return; }
     if (game.guesses.includes(id)) { msg.textContent = `You've already guessed ${byId[id].name}.`; return; }
     msg.textContent = '';
     game.guesses.push(id);
@@ -227,6 +262,12 @@
     if (!shown && !game.done) shown = game.guesses.filter(id => id !== game.target).slice(-1)[0] || null;
 
     document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === game.mode)));
+    document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.set === set.key)));
+    $('#mystery-label').textContent = set.mystery;
+    $('#legend-mystery').textContent = set.mystery;
+    $('#guess').placeholder = `Type a ${set.noun === 'metro area' ? 'city or metro area' : 'city'}`;
+    $('#pool-note').textContent = `For now: the ${cities.length} largest ${set.nouns}.`;
+    document.querySelectorAll('[data-note]').forEach(n => { n.hidden = n.dataset.note !== set.key; });
     document.querySelectorAll('[data-units]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.units === store.units)));
     $('#round-label').textContent = game.mode === 'daily' ? `· #${game.day} · ${dayDate(game.day)}` : '· Practice';
 
@@ -281,14 +322,14 @@
       li.setAttribute('aria-label', `${name}: ${v.toFixed(1)}%` + (other ? `; ${other.name}: ${other.d[k].toFixed(1)}%` : ''));
     }
     $('#legend').hidden = !other;
-    if (other) $('#legend-guess').textContent = `${other.name}, ${other.st}`;
+    if (other) $('#legend-guess').textContent = `${other.name}, ${set.key === 'metro' ? other.states.join('–') : other.st}`;
   }
 
   function drawHints(target) {
     const ul = $('#hints');
     ul.textContent = '';
     const misses = game.guesses.filter(id => id !== game.target).length;
-    for (const h of HINTS) {
+    for (const h of hints()) {
       const open = misses >= h.after || game.done;
       const li = el('li', open ? '' : 'locked');
       li.append(el('span', '', h.label));
@@ -320,7 +361,7 @@
       b.type = 'button';
       b.append(el('span', 'g-num', String(i + 1)));
       const city = el('span', 'g-city', c.name);
-      city.append(el('small', '', c.state));
+      city.append(el('small', '', set.sub(c)));
       b.append(city);
       const dist = el('span', 'g-dist');
       const dir = el('span', 'g-dir');
@@ -333,7 +374,7 @@
         dist.append(fmtDistance(km));
         dist.append(el('small', '', `${alike(c, target)}% alike`));
         dir.append(arrowSvg(deg, 'small'), document.createTextNode(COMPASS[ci]));
-        b.setAttribute('aria-label', `Guess ${i + 1}: ${c.name}, ${c.state}. ${fmtDistance(km)} away; the city is to the ${COMPASS[ci]}. Makeup ${alike(c, target)}% alike. Show its shares on the chart.`);
+        b.setAttribute('aria-label', `Guess ${i + 1}: ${c.name}, ${c.state}. ${fmtDistance(km)} away; the ${set.noun} is to the ${COMPASS[ci]}. Makeup ${alike(c, target)}% alike. Show its shares on the chart.`);
         b.setAttribute('aria-pressed', String(shown === id));
         b.title = 'Compare on the chart';
         b.addEventListener('click', () => { shown = shown === id ? null : id; draw(); });
@@ -360,15 +401,16 @@
     if (!game.done) return;
     const n = game.guesses.length;
     box.append(el('p', 'label', game.won ? (n === 1 ? 'First try' : `Found in ${n} of ${MAX_GUESSES}`) : 'Out of guesses'));
-    box.append(el('h3', '', `${target.name}, ${target.state}`));
-    box.append(el('p', '', `${target.pop2020.toLocaleString('en-US')} people at the 2020 census; the ${ordinal(target.rank)} largest city in the game.`));
+    box.append(el('h3', '', set.title(target)));
+    const where = set.key === 'metro' ? ` It covers parts of ${target.state.replace(/ · /g, ', ').replace(/, ([^,]*)$/, ' and $1')}.` : '';
+    box.append(el('p', '', `${set.popLine(target)}; the ${ordinal(target.rank)} largest ${set.noun} in the game.` + (target.states && target.states.length > 1 ? where : '')));
     const actions = el('div', 'actions');
     const wiki = el('a', 'btn', `${target.name} on Wikipedia ↗`);
     wiki.href = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(target.src.replace(/ /g, '_'));
     wiki.target = '_blank';
     wiki.rel = 'noopener';
     if (game.mode === 'practice') {
-      const next = el('button', 'btn primary', 'Next city');
+      const next = el('button', 'btn primary', `Next ${set.noun}`);
       next.type = 'button';
       next.addEventListener('click', () => { shown = null; startPractice(true); $('#guess').focus(); });
       actions.append(next, wiki);
@@ -393,12 +435,12 @@
   function nextDailyText() {
     const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const mins = Math.max(1, Math.round((next - now) / 6e4));
-    return `Next daily city in ${Math.floor(mins / 60)} h ${mins % 60} min.`;
+    return `Next daily ${set.noun} in ${Math.floor(mins / 60)} h ${mins % 60} min.`;
   }
 
   function copyResult(btn) {
     const target = byId[game.target];
-    const lines = [`Demographics Guesser #${game.day} · ${game.won ? game.guesses.length : 'X'}/${MAX_GUESSES}`];
+    const lines = [`Demographics Guesser #${game.day} · ${set.label} · ${game.won ? game.guesses.length : 'X'}/${MAX_GUESSES}`];
     for (const id of game.guesses) {
       if (id === game.target) { lines.push('🎯'); continue; }
       const c = byId[id];
@@ -415,7 +457,7 @@
   }
 
   function drawStats() {
-    const s = store.stats, p = store.pstats;
+    const s = S().stats, p = S().pstats;
     const parts = [];
     if (s.played) parts.push(`Daily: ${s.won} of ${s.played} found · streak ${s.streak}`);
     if (p.played) parts.push(`Practice: ${p.won} of ${p.played} found`);
@@ -450,6 +492,7 @@
     // Follow the map's own size (a window resize, a phone turned sideways).
     if (window.ResizeObserver) new ResizeObserver(frame).observe(document.getElementById('map'));
     else window.addEventListener('resize', frame);
+    map.on('moveend zoomend resize', edgeLabels);
   }
 
   function setTiles() {
@@ -490,10 +533,27 @@
       });
       if (justGuessed) {
         const pts = game.guesses.map(id => [byId[id].lat, byId[id].lon]).concat([[target.lat, target.lon]]);
-        map.flyToBounds(L.latLngBounds(pts).pad(0.25), { maxZoom: 6, duration: 0.8 });
+        // Room round the edge for the pins' labels, the longest names included.
+        map.flyToBounds(L.latLngBounds(pts), { padding: [130, 60], maxZoom: 6, duration: 0.8 });
       }
     } else if (!game.guesses.length && justGuessed !== undefined) {
       map.fitBounds(LOWER_48, { padding: [16, 16] });
+    }
+    edgeLabels();
+  }
+
+  // A label that would run off the map's side sits inward of its pin.
+  function edgeLabels() {
+    if (!map) return;
+    const width = map.getSize().x;
+    for (const p of pins) {
+      if (!p.getElement || !p.getElement()) continue;
+      const pin = p.getElement().querySelector('.guess-pin');
+      const label = pin && pin.querySelector('.gp-label');
+      if (!label) continue;
+      const x = map.latLngToContainerPoint(p.getLatLng()).x, half = label.offsetWidth / 2;
+      pin.classList.toggle('edge-left', x - half < 6);
+      pin.classList.toggle('edge-right', x + half > width - 6);
     }
   }
 
@@ -508,10 +568,13 @@
     const scored = [];
     for (const c of cities) {
       const name = norm(c.name), full = norm(`${c.name} ${c.st}`), state = norm(c.state);
+      const aliases = (c.aliases || []).map(norm);
+      const states = (c.states || [c.st]).map(s => s.toLowerCase());
       let score = -1;
       if (name.startsWith(n) || full.startsWith(n)) score = 0;
-      else if (name.split(' ').some(w => w.startsWith(n))) score = 1;
-      else if (state.startsWith(n) || norm(c.st) === n) score = 2;
+      else if (name.split(' ').some(w => w.startsWith(n)) || aliases.some(a => a.startsWith(n))) score = 1;
+      else if (aliases.some(a => a.split(' ').some(w => w.startsWith(n)))) score = 2;
+      else if (state.split(' ').some(w => w.startsWith(n)) || states.includes(n)) score = 3;
       if (score >= 0) scored.push([score, c]);
     }
     return scored.sort((a, b) => a[0] - b[0] || a[1].rank - b[1].rank).map(s => s[1]).slice(0, 8);
@@ -529,7 +592,7 @@
       li.setAttribute('role', 'option');
       const used = game.guesses.includes(c.id);
       if (used) { li.classList.add('is-used'); li.setAttribute('aria-disabled', 'true'); }
-      li.append(c.name, el('span', '', c.state));
+      li.append(c.name, el('span', '', set.sub(c)));
       li.addEventListener('mousedown', e => { e.preventDefault(); if (!used) choose(c.id); });
       ul.append(li);
     });
@@ -564,7 +627,8 @@
       if (norm($('#guess').value) === norm(`${c.name} ${c.st}`) || norm($('#guess').value) === norm(c.name)) return picked;
     }
     const q = norm($('#guess').value);
-    const exact = cities.filter(c => norm(c.name) === q || norm(`${c.name} ${c.st}`) === q || norm(`${c.name} ${c.state}`) === q);
+    const exact = cities.filter(c => norm(c.name) === q || norm(`${c.name} ${c.st}`) === q || norm(`${c.name} ${c.state}`) === q
+      || (c.aliases || []).some(a => norm(a) === q));
     if (exact.length === 1) return exact[0].id;
     const m = matches($('#guess').value).filter(c => !game.guesses.includes(c.id));
     return m.length === 1 ? m[0].id : null;
@@ -600,9 +664,9 @@
       const id = resolveInput();
       if (!id) {
         const typed = $('#guess').value.trim();
-        $('#form-msg').textContent = !typed ? 'Type a city.'
-          : matches(typed).length ? 'Pick a city from the list.'
-          : `That isn't one of the ${cities.length} cities in the game.`;
+        $('#form-msg').textContent = !typed ? `Type a ${set.noun}.`
+          : matches(typed).length ? `Pick a ${set.noun} from the list.`
+          : `That isn't one of the ${cities.length} ${set.nouns} in the game.`;
         return;
       }
       guess(id);
@@ -622,7 +686,22 @@
     if (map) map.fitBounds(LOWER_48, { padding: [16, 16] });
   }
 
+  function useSet(key) {
+    set = SETS[key] || SETS.metro;
+    ({ cities, byId } = sets[set.key]);
+  }
+
+  function setSet(key) {
+    store.set = key;
+    save();
+    useSet(key);
+    setMode(store.mode);
+  }
+
   function wireSwitches() {
+    document.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.set !== set.key) setSet(b.dataset.set);
+    }));
     document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
       if (b.dataset.mode !== game.mode) setMode(b.dataset.mode);
     }));
@@ -651,15 +730,16 @@
 
   async function start() {
     try {
-      const res = await fetch('data/cities.json', { cache: 'no-cache' });
-      const data = await res.json();
-      cities = data.cities;
+      await Promise.all(Object.values(SETS).map(async def => {
+        const res = await fetch(def.file, { cache: 'no-cache' });
+        const list = (await res.json()).cities;
+        sets[def.key] = { cities: list, byId: Object.fromEntries(list.map(c => [c.id, c])) };
+      }));
     } catch (e) {
-      $('#chart').replaceWith(el('p', 'form-msg', "Couldn't load the cities. Try reloading the page."));
+      $('#chart').replaceWith(el('p', 'form-msg', "Couldn't load the places. Try reloading the page."));
       return;
     }
-    byId = Object.fromEntries(cities.map(c => [c.id, c]));
-    $('#pool-note').textContent = `For now: the ${cities.length} largest cities.`;
+    useSet(store.set);
     wireForm();
     wireSwitches();
     if (window.L) initMap();

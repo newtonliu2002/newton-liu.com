@@ -1,0 +1,756 @@
+{
+ "source": "U.S. Census Bureau, 2020 Census Redistricting Data (P.L. 94-171), table P2, for each metropolitan statistical area as delineated in 2020, via data.census.gov/api/access/data/table?id=DECENNIALPL2020.P2&g=310XX00US<code>",
+ "fetched": "2026-11-28",
+ "metros": {
+  "35620": {
+   "code2020": "35620",
+   "name": "New York-Newark-Jersey City, NY-NJ-PA Metro Area",
+   "counts": {
+    "total": 20140470,
+    "hispanic": 5067627,
+    "white": 8712176,
+    "black": 2998607,
+    "native": 33078,
+    "asian": 2488759,
+    "pacific": 5296,
+    "other": 213861,
+    "multi": 621066
+   }
+  },
+  "31080": {
+   "code2020": "31080",
+   "name": "Los Angeles-Long Beach-Anaheim, CA Metro Area",
+   "counts": {
+    "total": 13200998,
+    "hispanic": 5891597,
+    "white": 3762264,
+    "black": 809993,
+    "native": 23751,
+    "asian": 2173361,
+    "pacific": 28236,
+    "other": 73501,
+    "multi": 438295
+   }
+  },
+  "16980": {
+   "code2020": "16980",
+   "name": "Chicago-Naperville-Elgin, IL-IN-WI Metro Area",
+   "counts": {
+    "total": 9618502,
+    "hispanic": 2239376,
+    "white": 4825000,
+    "black": 1545811,
+    "native": 10670,
+    "asian": 678669,
+    "pacific": 2014,
+    "other": 35395,
+    "multi": 281567
+   }
+  },
+  "19100": {
+   "code2020": "19100",
+   "name": "Dallas-Fort Worth-Arlington, TX Metro Area",
+   "counts": {
+    "total": 7637387,
+    "hispanic": 2235234,
+    "white": 3266374,
+    "black": 1196881,
+    "native": 25958,
+    "asian": 601218,
+    "pacific": 8121,
+    "other": 30254,
+    "multi": 273347
+   }
+  },
+  "26420": {
+   "code2020": "26420",
+   "name": "Houston-The Woodlands-Sugar Land, TX Metro Area",
+   "counts": {
+    "total": 7122240,
+    "hispanic": 2669503,
+    "white": 2399789,
+    "black": 1209074,
+    "native": 14383,
+    "asian": 588227,
+    "pacific": 4491,
+    "other": 33633,
+    "multi": 203140
+   }
+  },
+  "12060": {
+   "code2020": "12060",
+   "name": "Atlanta-Sandy Springs-Alpharetta, GA Metro Area",
+   "counts": {
+    "total": 6089815,
+    "hispanic": 730470,
+    "white": 2661835,
+    "black": 2019208,
+    "native": 10562,
+    "asian": 397009,
+    "pacific": 2386,
+    "other": 39254,
+    "multi": 229091
+   }
+  },
+  "47900": {
+   "code2020": "47900",
+   "name": "Washington-Arlington-Alexandria, DC-VA-MD-WV Metro Area",
+   "counts": {
+    "total": 6385162,
+    "hispanic": 1094950,
+    "white": 2703319,
+    "black": 1535923,
+    "native": 11083,
+    "asian": 694753,
+    "pacific": 3746,
+    "other": 40572,
+    "multi": 300816
+   }
+  },
+  "33100": {
+   "code2020": "33100",
+   "name": "Miami-Fort Lauderdale-Pompano Beach, FL Metro Area",
+   "counts": {
+    "total": 6138333,
+    "hispanic": 2815574,
+    "white": 1785506,
+    "black": 1152098,
+    "native": 6042,
+    "asian": 159068,
+    "pacific": 1575,
+    "other": 46822,
+    "multi": 171648
+   }
+  },
+  "37980": {
+   "code2020": "37980",
+   "name": "Philadelphia-Camden-Wilmington, PA-NJ-DE-MD Metro Area",
+   "counts": {
+    "total": 6245051,
+    "hispanic": 636151,
+    "white": 3690540,
+    "black": 1234464,
+    "native": 8036,
+    "asian": 411368,
+    "pacific": 1743,
+    "other": 32793,
+    "multi": 229956
+   }
+  },
+  "38060": {
+   "code2020": "38060",
+   "name": "Phoenix-Mesa-Chandler, AZ Metro Area",
+   "counts": {
+    "total": 4845832,
+    "hispanic": 1472948,
+    "white": 2597577,
+    "black": 265951,
+    "native": 85509,
+    "asian": 204200,
+    "pacific": 10660,
+    "other": 22351,
+    "multi": 186636
+   }
+  },
+  "14460": {
+   "code2020": "14460",
+   "name": "Boston-Cambridge-Newton, MA-NH Metro Area",
+   "counts": {
+    "total": 4941632,
+    "hispanic": 580852,
+    "white": 3292281,
+    "black": 339635,
+    "native": 5433,
+    "asian": 426194,
+    "pacific": 1121,
+    "other": 67633,
+    "multi": 228483
+   }
+  },
+  "40140": {
+   "code2020": "40140",
+   "name": "Riverside-San Bernardino-Ontario, CA Metro Area",
+   "counts": {
+    "total": 4599839,
+    "hispanic": 2373208,
+    "white": 1354348,
+    "black": 320084,
+    "native": 20372,
+    "asian": 341093,
+    "pacific": 12940,
+    "other": 24482,
+    "multi": 153312
+   }
+  },
+  "41860": {
+   "code2020": "41860",
+   "name": "San Francisco-Oakland-Berkeley, CA Metro Area",
+   "counts": {
+    "total": 4749008,
+    "hispanic": 1086206,
+    "white": 1718055,
+    "black": 323385,
+    "native": 9830,
+    "asian": 1293209,
+    "pacific": 31470,
+    "other": 33033,
+    "multi": 253820
+   }
+  },
+  "19820": {
+   "code2020": "19820",
+   "name": "Detroit-Warren-Dearborn, MI Metro Area",
+   "counts": {
+    "total": 4392041,
+    "hispanic": 219953,
+    "white": 2799533,
+    "black": 952462,
+    "native": 9617,
+    "asian": 211344,
+    "pacific": 953,
+    "other": 17403,
+    "multi": 180776
+   }
+  },
+  "42660": {
+   "code2020": "42660",
+   "name": "Seattle-Tacoma-Bellevue, WA Metro Area",
+   "counts": {
+    "total": 4018762,
+    "hispanic": 450476,
+    "white": 2328818,
+    "black": 239282,
+    "native": 29445,
+    "asian": 612509,
+    "pacific": 42432,
+    "other": 23903,
+    "multi": 291897
+   }
+  },
+  "33460": {
+   "code2020": "33460",
+   "name": "Minneapolis-St. Paul-Bloomington, MN-WI Metro Area",
+   "counts": {
+    "total": 3690261,
+    "hispanic": 242621,
+    "white": 2648247,
+    "black": 333171,
+    "native": 20136,
+    "asian": 264240,
+    "pacific": 1172,
+    "other": 15635,
+    "multi": 165039
+   }
+  },
+  "45300": {
+   "code2020": "45300",
+   "name": "Tampa-St. Petersburg-Clearwater, FL Metro Area",
+   "counts": {
+    "total": 3175275,
+    "hispanic": 652022,
+    "white": 1888689,
+    "black": 357018,
+    "native": 6700,
+    "asian": 122602,
+    "pacific": 2105,
+    "other": 18129,
+    "multi": 128010
+   }
+  },
+  "41740": {
+   "code2020": "41740",
+   "name": "San Diego-Chula Vista-Carlsbad, CA Metro Area",
+   "counts": {
+    "total": 3298634,
+    "hispanic": 1119629,
+    "white": 1422205,
+    "black": 145014,
+    "native": 12841,
+    "asian": 400589,
+    "pacific": 12991,
+    "other": 18125,
+    "multi": 167240
+   }
+  },
+  "19740": {
+   "code2020": "19740",
+   "name": "Denver-Aurora-Lakewood, CO Metro Area",
+   "counts": {
+    "total": 2963821,
+    "hispanic": 691711,
+    "white": 1814213,
+    "black": 157965,
+    "native": 13639,
+    "asian": 134683,
+    "pacific": 4657,
+    "other": 14674,
+    "multi": 132279
+   }
+  },
+  "36740": {
+   "code2020": "36740",
+   "name": "Orlando-Kissimmee-Sanford, FL Metro Area",
+   "counts": {
+    "total": 2673376,
+    "hispanic": 856028,
+    "white": 1162010,
+    "black": 386928,
+    "native": 4550,
+    "asian": 121766,
+    "pacific": 1914,
+    "other": 26124,
+    "multi": 114056
+   }
+  },
+  "16740": {
+   "code2020": "16740",
+   "name": "Charlotte-Concord-Gastonia, NC-SC Metro Area",
+   "counts": {
+    "total": 2660329,
+    "hispanic": 312184,
+    "white": 1537545,
+    "black": 572695,
+    "native": 8186,
+    "asian": 114333,
+    "pacific": 1089,
+    "other": 13092,
+    "multi": 101205
+   }
+  },
+  "12580": {
+   "code2020": "12580",
+   "name": "Baltimore-Columbia-Towson, MD Metro Area",
+   "counts": {
+    "total": 2844510,
+    "hispanic": 215867,
+    "white": 1499155,
+    "black": 800885,
+    "native": 5632,
+    "asian": 179428,
+    "pacific": 1154,
+    "other": 15126,
+    "multi": 127263
+   }
+  },
+  "41180": {
+   "code2020": "41180",
+   "name": "St. Louis, MO-IL Metro Area",
+   "counts": {
+    "total": 2820253,
+    "hispanic": 106269,
+    "white": 1983321,
+    "black": 503344,
+    "native": 5296,
+    "asian": 81630,
+    "pacific": 974,
+    "other": 11400,
+    "multi": 128019
+   }
+  },
+  "41700": {
+   "code2020": "41700",
+   "name": "San Antonio-New Braunfels, TX Metro Area",
+   "counts": {
+    "total": 2558143,
+    "hispanic": 1389685,
+    "white": 838674,
+    "black": 166108,
+    "native": 6205,
+    "asian": 71191,
+    "pacific": 3330,
+    "other": 10517,
+    "multi": 72433
+   }
+  },
+  "12420": {
+   "code2020": "12420",
+   "name": "Austin-Round Rock-Georgetown, TX Metro Area",
+   "counts": {
+    "total": 2283371,
+    "hispanic": 728021,
+    "white": 1133113,
+    "black": 151516,
+    "native": 5461,
+    "asian": 159409,
+    "pacific": 1577,
+    "other": 11241,
+    "multi": 93033
+   }
+  },
+  "38900": {
+   "code2020": "38900",
+   "name": "Portland-Vancouver-Hillsboro, OR-WA Metro Area",
+   "counts": {
+    "total": 2512859,
+    "hispanic": 332155,
+    "white": 1726583,
+    "black": 72963,
+    "native": 15305,
+    "asian": 176283,
+    "pacific": 15009,
+    "other": 13636,
+    "multi": 160925
+   }
+  },
+  "40900": {
+   "code2020": "40900",
+   "name": "Sacramento-Roseville-Folsom, CA Metro Area",
+   "counts": {
+    "total": 2397382,
+    "hispanic": 533221,
+    "white": 1156794,
+    "black": 159322,
+    "native": 11663,
+    "asian": 349967,
+    "pacific": 20333,
+    "other": 14688,
+    "multi": 151394
+   }
+  },
+  "38300": {
+   "code2020": "38300",
+   "name": "Pittsburgh, PA Metro Area",
+   "counts": {
+    "total": 2370930,
+    "hispanic": 52920,
+    "white": 1947870,
+    "black": 196784,
+    "native": 2402,
+    "asian": 67954,
+    "pacific": 666,
+    "other": 9260,
+    "multi": 93074
+   }
+  },
+  "29820": {
+   "code2020": "29820",
+   "name": "Las Vegas-Henderson-Paradise, NV Metro Area",
+   "counts": {
+    "total": 2265461,
+    "hispanic": 701416,
+    "white": 892802,
+    "black": 275002,
+    "native": 8487,
+    "asian": 231972,
+    "pacific": 18877,
+    "other": 12890,
+    "multi": 124015
+   }
+  },
+  "17140": {
+   "code2020": "17140",
+   "name": "Cincinnati, OH-KY-IN Metro Area",
+   "counts": {
+    "total": 2256884,
+    "hispanic": 95073,
+    "white": 1712872,
+    "black": 270805,
+    "native": 3236,
+    "asian": 67282,
+    "pacific": 1955,
+    "other": 8652,
+    "multi": 97009
+   }
+  },
+  "28140": {
+   "code2020": "28140",
+   "name": "Kansas City, MO-KS Metro Area",
+   "counts": {
+    "total": 2192035,
+    "hispanic": 229233,
+    "white": 1501275,
+    "black": 257939,
+    "native": 8190,
+    "asian": 66670,
+    "pacific": 4409,
+    "other": 8509,
+    "multi": 115810
+   }
+  },
+  "18140": {
+   "code2020": "18140",
+   "name": "Columbus, OH Metro Area",
+   "counts": {
+    "total": 2138926,
+    "hispanic": 110967,
+    "white": 1478968,
+    "black": 330686,
+    "native": 3553,
+    "asian": 104754,
+    "pacific": 603,
+    "other": 10098,
+    "multi": 99297
+   }
+  },
+  "26900": {
+   "code2020": "26900",
+   "name": "Indianapolis-Carmel-Anderson, IN Metro Area",
+   "counts": {
+    "total": 2111040,
+    "hispanic": 177787,
+    "white": 1439031,
+    "black": 313376,
+    "native": 3561,
+    "asian": 81180,
+    "pacific": 779,
+    "other": 9630,
+    "multi": 85696
+   }
+  },
+  "34980": {
+   "code2020": "34980",
+   "name": "Nashville-Davidson--Murfreesboro--Franklin, TN Metro Area",
+   "counts": {
+    "total": 1989519,
+    "hispanic": 193873,
+    "white": 1359362,
+    "black": 281767,
+    "native": 4204,
+    "asian": 61019,
+    "pacific": 904,
+    "other": 8160,
+    "multi": 80230
+   }
+  },
+  "17410": {
+   "code2020": "17460",
+   "name": "Cleveland-Elyria, OH Metro Area",
+   "counts": {
+    "total": 2088251,
+    "hispanic": 133862,
+    "white": 1407943,
+    "black": 402294,
+    "native": 2793,
+    "asian": 53413,
+    "pacific": 373,
+    "other": 8178,
+    "multi": 79395
+   }
+  },
+  "41940": {
+   "code2020": "41940",
+   "name": "San Jose-Sunnyvale-Santa Clara, CA Metro Area",
+   "counts": {
+    "total": 2000468,
+    "hispanic": 526598,
+    "white": 575493,
+    "black": 42627,
+    "native": 3461,
+    "asian": 755588,
+    "pacific": 6072,
+    "other": 10527,
+    "multi": 80102
+   }
+  },
+  "47260": {
+   "code2020": "47260",
+   "name": "Virginia Beach-Norfolk-Newport News, VA-NC Metro Area",
+   "counts": {
+    "total": 1799674,
+    "hispanic": 134850,
+    "white": 941693,
+    "black": 533432,
+    "native": 5357,
+    "asian": 72643,
+    "pacific": 2597,
+    "other": 9729,
+    "multi": 99373
+   }
+  },
+  "27260": {
+   "code2020": "27260",
+   "name": "Jacksonville, FL Metro Area",
+   "counts": {
+    "total": 1605848,
+    "hispanic": 163852,
+    "white": 953455,
+    "black": 333675,
+    "native": 3861,
+    "asian": 66062,
+    "pacific": 1540,
+    "other": 9503,
+    "multi": 73900
+   }
+  },
+  "39300": {
+   "code2020": "39300",
+   "name": "Providence-Warwick, RI-MA Metro Area",
+   "counts": {
+    "total": 1676579,
+    "hispanic": 236852,
+    "white": 1199708,
+    "black": 78509,
+    "native": 4451,
+    "asian": 52018,
+    "pacific": 422,
+    "other": 20122,
+    "multi": 84497
+   }
+  },
+  "39580": {
+   "code2020": "39580",
+   "name": "Raleigh-Cary, NC Metro Area",
+   "counts": {
+    "total": 1413982,
+    "hispanic": 169603,
+    "white": 823769,
+    "black": 253361,
+    "native": 3899,
+    "asian": 98948,
+    "pacific": 541,
+    "other": 7400,
+    "multi": 56461
+   }
+  },
+  "33340": {
+   "code2020": "33340",
+   "name": "Milwaukee-Waukesha, WI Metro Area",
+   "counts": {
+    "total": 1574731,
+    "hispanic": 182777,
+    "white": 1009707,
+    "black": 250219,
+    "native": 5124,
+    "asian": 65831,
+    "pacific": 425,
+    "other": 6115,
+    "multi": 54533
+   }
+  },
+  "36420": {
+   "code2020": "36420",
+   "name": "Oklahoma City, OK Metro Area",
+   "counts": {
+    "total": 1425695,
+    "hispanic": 212546,
+    "white": 845718,
+    "black": 143297,
+    "native": 49924,
+    "asian": 46085,
+    "pacific": 1637,
+    "other": 6023,
+    "multi": 120465
+   }
+  },
+  "31140": {
+   "code2020": "31140",
+   "name": "Louisville/Jefferson County, KY-IN Metro Area",
+   "counts": {
+    "total": 1285439,
+    "hispanic": 82964,
+    "white": 918741,
+    "black": 187481,
+    "native": 2455,
+    "asian": 31597,
+    "pacific": 808,
+    "other": 5291,
+    "multi": 56102
+   }
+  },
+  "40060": {
+   "code2020": "40060",
+   "name": "Richmond, VA Metro Area",
+   "counts": {
+    "total": 1314434,
+    "hispanic": 104488,
+    "white": 726834,
+    "black": 359605,
+    "native": 4196,
+    "asian": 56725,
+    "pacific": 661,
+    "other": 7205,
+    "multi": 54720
+   }
+  },
+  "32820": {
+   "code2020": "32820",
+   "name": "Memphis, TN-MS-AR Metro Area",
+   "counts": {
+    "total": 1337779,
+    "hispanic": 94948,
+    "white": 552793,
+    "black": 609275,
+    "native": 2333,
+    "asian": 32131,
+    "pacific": 488,
+    "other": 4887,
+    "multi": 40924
+   }
+  },
+  "41620": {
+   "code2020": "41620",
+   "name": "Salt Lake City, UT Metro Area",
+   "counts": {
+    "total": 1257936,
+    "hispanic": 241610,
+    "white": 859113,
+    "black": 22412,
+    "native": 7650,
+    "asian": 50752,
+    "pacific": 21831,
+    "other": 5819,
+    "multi": 48749
+   }
+  },
+  "23420": {
+   "code2020": "23420",
+   "name": "Fresno, CA Metro Area",
+   "counts": {
+    "total": 1008654,
+    "hispanic": 540743,
+    "white": 271889,
+    "black": 44295,
+    "native": 6074,
+    "asian": 109665,
+    "pacific": 1233,
+    "other": 5209,
+    "multi": 29546
+   }
+  },
+  "13820": {
+   "code2020": "13820",
+   "name": "Birmingham-Hoover, AL Metro Area",
+   "counts": {
+    "total": 1115289,
+    "hispanic": 64820,
+    "white": 663010,
+    "black": 326696,
+    "native": 2273,
+    "asian": 19188,
+    "pacific": 447,
+    "other": 3266,
+    "multi": 35589
+   }
+  },
+  "24340": {
+   "code2020": "24340",
+   "name": "Grand Rapids-Kentwood, MI Metro Area",
+   "counts": {
+    "total": 1087592,
+    "hispanic": 110671,
+    "white": 823508,
+    "black": 72758,
+    "native": 3002,
+    "asian": 30148,
+    "pacific": 298,
+    "other": 3439,
+    "multi": 43768
+   }
+  },
+  "25540": {
+   "code2020": "25540",
+   "name": "Hartford-East Hartford-Middletown, CT Metro Area",
+   "counts": {
+    "total": 1213531,
+    "hispanic": 187902,
+    "white": 775080,
+    "black": 131229,
+    "native": 1562,
+    "asian": 66686,
+    "pacific": 259,
+    "other": 7039,
+    "multi": 43774
+   }
+  }
+ }
+}

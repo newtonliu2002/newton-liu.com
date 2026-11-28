@@ -2,7 +2,13 @@
 
     python3 -I demographics-guesser/tools/build_data.py fetch <cache-dir>
     python3 -I demographics-guesser/tools/build_data.py census <p2-dir>
-    python3 -I demographics-guesser/tools/build_data.py build <cache-dir> [30]
+    python3 -I demographics-guesser/tools/build_data.py build <cache-dir> [50]
+    python3 -I demographics-guesser/tools/build_data.py census-metros <p2-dir> <cache-dir>
+    python3 -I demographics-guesser/tools/build_data.py metros <cache-dir> [50]
+
+The game has two sets: metro areas (the default, data/metros.json) and
+city limits (data/cities.json). The city commands come first below, the
+metro ones after.
 
 fetch  downloads into <cache-dir> (keep it outside the repo):
          list.json      "List of United States cities by population"
@@ -10,11 +16,17 @@ fetch  downloads into <cache-dir> (keep it outside the repo):
          demog.json     the "Demographics of <city>" articles the city
                         articles point to, for cities whose own article has
                         no 2020 race table (New York, Houston, D.C. ...)
+         msa.json       "Metropolitan statistical area" (its table of the
+                        metro areas, largest first, with their codes)
 census reads census table P2 files downloaded by hand (see README.md:
        one curl per city in GEOIDS into <p2-dir>/p2_<geoid>.json) and
        writes data/census-p2.json, for the cities Wikipedia lacks.
-build  reads them and writes demographics-guesser/data/cities.json: the 30
+build  reads them and writes demographics-guesser/data/cities.json: the 50
        (or the number given) largest cities whose table reads in full.
+census-metros  reads each metro's table P2, downloaded by hand into
+       <p2-dir>/m_<code>.json (README.md), and writes data/census-metros-p2.json.
+metros writes data/metros.json: the 50 (or the number given) largest metro
+       areas on Wikipedia's list, each with the census's own 2020 shares.
 
 Where the numbers come from: each city's 2020 census race and ethnicity
 table on Wikipedia (the census's table P2, "Hispanic or Latino, and not
@@ -111,6 +123,9 @@ def fetch_pages(titles):
 
 def fetch(cache):
     cache = Path(cache)
+    msa = api({"action": "parse", "page": "Metropolitan statistical area",
+               "prop": "wikitext|revid", "format": "json", "formatversion": 2})
+    (cache / "msa.json").write_text(json.dumps(msa))
     lst = api({"action": "parse", "page": "List of United States cities by population",
                "prop": "wikitext|revid", "format": "json", "formatversion": 2})
     (cache / "list.json").write_text(json.dumps(lst))
@@ -374,6 +389,11 @@ def read_demographics(wikitext):
 
 # ---------------------------------------------------------------- the list
 
+# Wikipedia's coordinate for San Francisco is the middle of the whole city
+# and county, out at sea because of the Farallon Islands: use downtown.
+COORD_FIX = {("San Francisco", "CA"): (37.7793, -122.4193)}
+
+
 def list_rows(wikitext):
     start = wikitext.find("! rowspan=2 | Municipality")
     end = wikitext.find("\n|}", start)
@@ -385,6 +405,8 @@ def list_rows(wikitext):
         coord = re.search(r"\{\{coord\|([\d.]+)\|([NS])\|([\d.]+)\|([EW])", row)
         lat = float(coord.group(1)) * (1 if coord.group(2) == "N" else -1)
         lon = float(coord.group(3)) * (1 if coord.group(4) == "E" else -1)
+        name = (link.group(2) or link.group(1)).strip()
+        lat, lon = COORD_FIX.get((name, state.group(1) if state else None), (lat, lon))
         out.append({"rank": rank, "link": link.group(1).strip(),
                     "name": (link.group(2) or link.group(1)).strip(),
                     "st": state.group(1) if state else None,
@@ -426,7 +448,7 @@ def round_shares(shares):
     return {k: floor[k] / 10 for k in CATS}
 
 
-def build(cache, top=30):
+def build(cache, top=50):
     """The `top` largest cities whose 2020 table can be read in full."""
     cache, top = Path(cache), int(top)
     lst = json.loads((cache / "list.json").read_text())
@@ -503,5 +525,120 @@ def build(cache, top=30):
                 print(f"   #{r['rank']} {name} — {why}")
 
 
+# ------------------------------------------------------------------ metros
+
+CENSUS_METROS = OUT.parent / "census-metros-p2.json"
+METROS_OUT = OUT.parent / "metros.json"
+
+# The 2020 census was tabulated on the 2020 metro areas. A metro whose code
+# changed in the 2023 redrawing (Wikipedia's list uses those) is looked up
+# under its 2020 code.
+CODE_2020 = {"17410": "17460"}   # Cleveland (2023) = Cleveland–Elyria (2020)
+
+# Short names. Without an entry, a metro is called by the first city in
+# its official name. `aliases` are other names a player may type for it.
+METRO_NAMES = {
+    "19100": "Dallas–Fort Worth", "40140": "Riverside–San Bernardino",
+    "41860": "San Francisco–Oakland", "33460": "Minneapolis–St. Paul",
+    "45300": "Tampa–St. Petersburg", "47260": "Virginia Beach–Norfolk",
+    "47900": "Washington, D.C.", "34980": "Nashville", "31140": "Louisville",
+}
+DROP_ALIASES = {"Wyoming"}   # Grand Rapids' suburb reads as the state
+METRO_ALIASES = {
+    "40140": ["Inland Empire"], "41860": ["Bay Area"], "33460": ["Twin Cities", "Saint Paul"],
+    "45300": ["Tampa Bay"], "47260": ["Hampton Roads"], "19100": ["Metroplex"],
+    "47900": ["DC"], "35620": ["NYC"], "31080": ["LA"],
+}
+
+
+def msa_rows(wikitext):
+    """The metro areas in the article's table, largest (2025 estimate) first."""
+    start = wikitext.find("The 387 metropolitan statistical areas")
+    end = wikitext.find("\n|}", start)
+    out = []
+    for chunk in wikitext[start:end].split("\n|-")[1:]:
+        m = re.search(r"<!--\s*(\d{5})\s*-->\s*\[\[([^\]|]+)(?:\|([^\]]+))?\]\]", chunk)
+        p = re.search(r"\{\{change\|invert=on\|(\d+)\|(\d+)\}\}", chunk)
+        if not (m and p):
+            continue
+        title = (m.group(3) or m.group(2)).strip()
+        names, st = re.match(r"^(.*?),\s*([A-Z]{2}(?:-[A-Z]{2})*),?\s*MSA$", title).groups()
+        out.append({"code": m.group(1), "article": m.group(2).split("#")[0].strip(),
+                    "title": title, "cities": [c.strip() for c in names.split("–")],
+                    "states": st.split("-"), "pop2025": int(p.group(1)), "pop2020adj": int(p.group(2))})
+    return out
+
+
+def census_metros(folder, cache):
+    """data/census-metros-p2.json from the m_<code>.json files in `folder`."""
+    rows = msa_rows(json.loads(Path(cache, "msa.json").read_text())["parse"]["wikitext"])
+    out = {}
+    for r in rows:
+        code = CODE_2020.get(r["code"], r["code"])
+        f = Path(folder, f"m_{code}.json")
+        if not f.exists():
+            continue
+        head, vals = json.loads(f.read_text())["response"]["data"][:2]
+        row = dict(zip(head, vals))
+        counts = {k: int(row[v]) for k, v in P2.items()}
+        if sum(counts[k] for k in CATS) != counts["total"]:
+            sys.exit(f"{code}: the groups don't add up to the total")
+        out[r["code"]] = {"code2020": code, "name": row["NAME"], "counts": counts}
+    CENSUS_METROS.write_text(json.dumps({
+        "source": "U.S. Census Bureau, 2020 Census Redistricting Data (P.L. 94-171), table P2, "
+                  "for each metropolitan statistical area as delineated in 2020, via "
+                  "data.census.gov/api/access/data/table?id=DECENNIALPL2020.P2&g=310XX00US<code>",
+        "fetched": time.strftime("%Y-%m-%d"),
+        "metros": out}, indent=1, ensure_ascii=False) + "\n")
+    print(f"{len(out)} metro areas written to {CENSUS_METROS}")
+
+
+def metros(cache, top=50):
+    cache, top = Path(cache), int(top)
+    msa = json.loads((cache / "msa.json").read_text())["parse"]
+    lst = json.loads((cache / "list.json").read_text())["parse"]["wikitext"]
+    places = {(r["name"], r["st"]): r for r in list_rows(lst)}
+    census = json.loads(CENSUS_METROS.read_text())["metros"]
+    out, missing = [], []
+    for rank, r in enumerate(msa_rows(msa["wikitext"])[:top], 1):
+        c = census.get(r["code"])
+        if not c:
+            missing.append(r["title"])
+            continue
+        lead = r["cities"][0].split("/")[0].replace("Nashville-Davidson", "Nashville")
+        st = r["states"][0]
+        place = places.get((lead, st))
+        if not place:
+            sys.exit(f"no coordinates for {lead}, {st}")
+        n = c["counts"]
+        names = [x.split("/")[0] for x in r["cities"]]
+        out.append({
+            "id": "m" + r["code"], "name": METRO_NAMES.get(r["code"], lead),
+            "st": st, "states": r["states"],
+            "state": " · ".join(STATES[s][0] for s in r["states"]),
+            "region": STATES[st][1], "rank": rank,
+            "pop2025": r["pop2025"], "pop2020": n["total"],
+            "lat": place["lat"], "lon": place["lon"],
+            "d": round_shares({k: n[k] / n["total"] * 100 for k in CATS}),
+            "aliases": [x for x in names + METRO_ALIASES.get(r["code"], [])
+                        if x != METRO_NAMES.get(r["code"], lead) and x not in DROP_ALIASES
+                        and x != "Nashville-Davidson"],
+            "official": r["title"], "wiki": r["article"], "src": r["article"], "via": "census",
+        })
+    meta = {
+        "built": time.strftime("%Y-%m-%d"), "msa_revid": msa.get("revid"),
+        "source": "Metro areas, their order and 2025 estimates: Wikipedia, 'Metropolitan "
+                  "statistical area' (2023 delineations). Shares and 2020 totals: the Census "
+                  "Bureau's 2020 table P2 for each metro as delineated in 2020. Pins: the first "
+                  "city in each metro's name, from 'List of United States cities by population'.",
+        "cats": CATS,
+    }
+    METROS_OUT.write_text(json.dumps({"meta": meta, "cities": out}, ensure_ascii=False, separators=(",", ":")))
+    print(f"{len(out)} metro areas written to {METROS_OUT}")
+    if missing:
+        print("no census table for:", "; ".join(missing))
+
+
 if __name__ == "__main__":
-    {"fetch": fetch, "census": census_p2, "build": build}[sys.argv[1]](*sys.argv[2:])
+    {"fetch": fetch, "census": census_p2, "build": build, "census-metros": census_metros,
+     "metros": metros}[sys.argv[1]](*sys.argv[2:])

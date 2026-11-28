@@ -113,6 +113,9 @@ h1 {
 /* ---- Controls ------------------------------------------------------- */
 
 .controls { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* Metro areas · City limits: a row of its own, its two halves even. */
+.seg-wide { flex: 1 0 100%; }
+.seg-wide button { flex: 1; }
 .seg { display: inline-flex; border: 1px solid var(--hairline-strong); }
 .seg button {
   border: 0; background: transparent; color: var(--text-dim);
@@ -287,6 +290,8 @@ h1 {
 }
 .guess-pin .gp-label b { font-weight: 500; }
 .guess-pin.label-up .gp-label { top: auto; bottom: calc(50% + 12px); }
+.guess-pin.edge-left .gp-label { transform: translateX(-10px); }
+.guess-pin.edge-right .gp-label { transform: translateX(calc(-100% + 10px)); }
 .answer-pin .gp-dot { background: var(--accent); width: 16px; height: 16px; margin: -8px 0 0 -8px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 .answer-pin .gp-label { color: var(--accent); top: calc(50% + 14px); }
 

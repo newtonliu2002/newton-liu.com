@@ -1806,7 +1806,10 @@ Asked for 2026-11-28: "a map game called demographics guesser … present the
 racial demographics of a us city, and then the user would need to guess
 what city it is … if the guess is wrong, it would show what direction NSWE
 and how far in miles/km", under Projects; then "maybe build the top 30
-cities first". Live at newton-liu.com/demographics-guesser/.
+cities first", the top 50, and (his pick after my recommendation) **metro
+areas** from Wikipedia's "Metropolitan statistical area" list, with a
+**City limits** switch for the 50 largest cities ("do this").
+Live at newton-liu.com/demographics-guesser/.
 
 - **Self-contained** like catalan-map/: its own index.html, style.css,
   app.js; no site.css, site.js, nav or 中 / EN. It wears the site's look by
@@ -1815,33 +1818,41 @@ cities first". Live at newton-liu.com/demographics-guesser/.
   `theme`) and has the same square to switch it. Leaflet 1.9.4 (unpkg,
   SRI-pinned) and Esri's Dark / Light Gray *Base* tiles (no city names);
   their credit line stays visible. `noindex` while under construction.
-- **The data is `data/cities.json`**, built by `tools/build_data.py` from
-  Wikipedia: each city's 2020 census race and ethnicity table (P2: races
-  non-Hispanic, Hispanic or Latino its own group, adding to 100%), from the
-  city's article or "Demographics of <city>"; else the Census Bureau's own
-  table P2 in data/census-p2.json (`"via": "census"`): Phoenix, San
-  Antonio, Fort Worth, Austin, Portland, Milwaukee, Mesa, Miami and
-  Minneapolis, whose Wikipedia tables are incomplete (Newton OK'd the
-  Census site, 2026-11-28; it refuses Python's client, so one plain curl
-  per city; don't work around a refusal). Never estimated. The game has
-  the true 50 largest (Newton: "expand to include the top 50 cities").
-  README.md has the commands.
-  Daily keeps served days in `SERVED` (app.js): list them before changing
-  the set of cities.
-- **The map marks no city until it is guessed** (Newton, 2026-11-28:
+  **app.js and style.css carry `?v=`** (first 8 hex of sha256) in
+  index.html: restamp after changing them, or browsers keep the old copy.
+- **Two sets** (`SETS` in app.js), switched at the top of the panel:
+  - **Metro areas** (default), data/metros.json: the 50 largest MSAs by
+    Wikipedia's 2025 estimates; every metro's shares are the Census
+    Bureau's 2020 table P2 for the metro as drawn in 2020
+    (data/census-metros-p2.json). Named by first city or `METRO_NAMES`
+    (Dallas–Fort Worth, Washington, D.C., Riverside–San Bernardino …),
+    with typeable `aliases`; pinned at the first-named city.
+  - **City limits**, data/cities.json: the 50 largest cities, shares from
+    each city's Wikipedia 2020 table (P2), or "Demographics of <city>";
+    else the Census Bureau's own table in data/census-p2.json (Phoenix, San
+    Antonio, Fort Worth, Austin, Portland, Milwaukee, Mesa, Miami,
+    Minneapolis).
+  - Newton OK'd the Census site, 2026-11-28. It refuses Python's client,
+    so one plain curl per place; don't work around a refusal. Never
+    estimated. tools/build_data.py and README.md have the commands.
+- **The map marks no place until it is guessed** (Newton, 2026-11-28:
   "a pin should only show up when the user types an answer"): guesses are
-  typed, with suggestions; there are no rings to click.
+  typed, with suggestions; there are no rings to click. A pin's label near
+  the map's edge sits inward (`edgeLabels()`).
 - **Play:** six guesses; a miss shows distance (mi / km), the direction
   to the answer (8-point, along the map's straight line) and "% alike";
-  population, region and state unlock after 2, 4 and 5 misses. Daily (#1 =
-  2026-11-28, a fixed shuffle) and Practice. All state in localStorage
-  `demoguess_v1`.
+  population (metros: 2025 estimate; cities: 2020), region and state(s)
+  unlock after 2, 4 and 5 misses. Daily (#1 = 2026-11-28, a fixed shuffle
+  per set) and Practice, each set with its own results (localStorage
+  `demoguess_v1`, `by.metro` / `by.city`). Each set's `served` keeps the
+  days already played: list them before changing that set's places.
 - **On Projects:** `#demographics-guesser`, keys `projects.demoguesser.*`
   (kicker "Game · 2026"), Chinese in ZH_EDIT, last in NAV_MENUS as
   "Demographics Guesser". **The blurb is my draft until he sends his own.**
   The screenshot, images/_projects/demographics-guesser/game.webp (+ 1440/,
-  also the og:image), is a practice round (Houston, guesses Denver and
-  Atlanta; retaken without the city rings): headless Chrome over CDP at 1440×900, 2× and 1×, WebP.
+  also the og:image), is a practice round with Metro areas on (Houston,
+  guesses Denver and Atlanta): headless Chrome over CDP at 1440×900, 2× and
+  1×, WebP.
 
 ## Personal password (front door)
 

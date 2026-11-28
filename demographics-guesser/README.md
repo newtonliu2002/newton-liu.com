@@ -1,7 +1,10 @@
 # Demographics Guesser
 
 A map game on newton-liu.com: the page shows the racial and ethnic makeup
-of a U.S. city at the 2020 census, and the player guesses the city. Each
+of a U.S. place at the 2020 census, and the player guesses the place. Two
+sets of places, switched at the top of the panel (Newton, 2026-11-28):
+**Metro areas** (the default), the 50 largest metropolitan statistical
+areas, and **City limits**, the 50 largest cities. Each
 wrong guess shows its distance, the direction to the answer and how alike
 the two cities' makeup is ("% alike" = 100% minus half the summed gaps).
 Hints unlock as guesses miss: population after 2, region after 4, state
@@ -17,7 +20,9 @@ construction).
   1.9.4 from unpkg (SRI-pinned) for the map; Esri's World Dark / Light
   Gray Base tiles (keyless, no city names), which follow the site's
   Black / White ground (localStorage `theme`, the site's own key).
-- `data/cities.json`: the cities. Built, never hand-edited.
+- `data/metros.json`: the metro areas; `data/cities.json`: the cities. Built,
+  never hand-edited. `data/census-metros-p2.json` and `data/census-p2.json`
+  keep the census counts they were built from.
 - After changing `app.js` or `style.css`, restamp its `?v=` in index.html
   (the first 8 hex of `shasum -a 256 <file>`), or browsers keep the old one.
 - `tools/build_data.py`: builds it from Wikipedia.
@@ -62,14 +67,38 @@ table's groups add up to its total. Houston's table, fetched the same way,
 matched Wikipedia's to the decimal. A new city missing from Wikipedia: add
 its code to GEOIDS, fetch its file, rerun `census`, then `build`.
 
+## The metro areas
+
+The list, its order and the 2025 estimates (the population hint) come from
+Wikipedia's "Metropolitan statistical area" (2023 delineations, each row's
+code in an HTML comment). Every metro's shares and 2020 total come from the
+Census Bureau's 2020 table P2 for the metro as it was drawn in 2020: the
+census was tabulated on those, so a few metros are slightly smaller or
+larger than today's (Cleveland's code changed in 2023: 17410, looked up as
+17460; `CODE_2020`). A metro is called by the first city in its official
+name, or by a short name in `METRO_NAMES` (Dallas–Fort Worth, Washington,
+D.C. ...); the other cities in its name and a few nicknames (Inland Empire,
+Twin Cities, Bay Area ...) are `aliases` a player can type. Its pin is its
+first-named city, from the city list (San Francisco's is moved from out at
+sea to downtown: `COORD_FIX`).
+
+```bash
+# one plain request per metro, its code from msa.json, saved as m_<code>.json
+curl -sS -A "DemographicsGuesserDataBuild/1.0 (static game data)" -o m_35620.json \
+  "https://data.census.gov/api/access/data/table?id=DECENNIALPL2020.P2&g=310XX00US35620"
+python3 -I demographics-guesser/tools/build_data.py census-metros <folder-with-m-files> <cache-dir>
+python3 -I demographics-guesser/tools/build_data.py metros <cache-dir> 50
+```
+
 ## Modes
 
-- **Daily**: one city a day by the visitor's own date, the same for
-  everyone; #1 is 28 November 2026. The order is a fixed shuffle of the
-  city ids (`ORDER_SEED`) after the days already served (`SERVED` in
-  app.js). A different set of cities reshuffles the days to come, so before
-  publishing one, list every day served so far in `SERVED`.
-- **Practice**: a random city, none repeated until all have come.
+- **Daily**: one place a day by the visitor's own date, the same for
+  everyone, in each set; #1 is 28 November 2026. The order is a fixed
+  shuffle of the set's ids (`ORDER_SEED`) after the days already served
+  (each set's `served` in `SETS`, app.js). Changing a set's places
+  reshuffles its days to come, so before publishing that, list every day
+  served so far in its `served`.
+- **Practice**: a random place, none repeated until all have come.
 
-Results, the streak and the mi/km choice stay in the visitor's browser
-(localStorage `demoguess_v1`).
+Results, streaks and the mi/km choice stay in the visitor's browser
+(localStorage `demoguess_v1`; each set's under `by.metro` / `by.city`).
