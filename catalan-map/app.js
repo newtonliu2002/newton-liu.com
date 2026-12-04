@@ -1,9 +1,9 @@
 /*
- * Sound-change map (v1, Explore mode)
+ * Sound-change map (v2: two modes, "By sound change" and "By Latin word")
  *
  * Every piece of linguistic content (varieties, changes, categories, words)
  * comes from the CSV files in data/. This file names no language, change,
- * category or variety id: add rows or columns to the CSVs and the map follows.
+ * category, variety id or word: add rows or columns to the CSVs and the map follows.
  */
 (function () {
   'use strict';
@@ -40,13 +40,18 @@
 
   const state = {
     viewTouched: false,    // the reader has panned or zoomed the map themself
+    holdView: false,       // a mode switch is under way: lay the labels out but don't re-zoom
     fitting: false,        // the code is moving the map (not the reader)
     points: [],            // points.csv rows, in file order
     categories: new Map(), // category_id -> category
     changes: new Map(),    // change_id -> change
     groups: [],            // menu groups, in display order
     words: new Map(),      // change_id -> words.csv rows, in file order
+    mode: 'change',        // 'change' (By sound change) or 'word' (By Latin word)
     selected: null,        // the selected change, or null
+    wordIndex: new Map(),  // trimmed latin -> { latin, first (row), rows }
+    wordList: [],          // the same words, in list order
+    selectedWord: null,    // the selected word, or null
     map: null,
     markers: [],           // { point, marker }
   };
@@ -100,6 +105,41 @@
   }
 
   const placeLabel = (point) => `${shown(point.language)} (${shown(point.city)})`;
+
+  /**
+   * Text folded for sorting and matching: no case, no diacritics (macrons, breves, accents),
+   * œ/æ spelled out, and nothing but letters and digits. FACTU(M) -> factum, ŎCULU(M) -> oculum.
+   */
+  function fold(text) {
+    return String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+      .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^\p{L}\p{N}]/gu, '');
+  }
+
+  /** One point's form, IPA and dictionary link in a words.csv row. */
+  function formOf(row, point) {
+    return {
+      form: cell(row, `${point.id}_form`),
+      ipa: cell(row, `${point.id}_ipa`),
+      link: cell(row, `${point.id}_link`),
+    };
+  }
+
+  const bracketed = (ipa) => (/^[[/]/.test(ipa) ? ipa : `[${ipa}]`);
+
+  /** A dictionary link opening in a new tab, or the raw text if it isn't a web address. */
+  function dictLink(link, form, className) {
+    const url = safeUrl(link);
+    if (!url) return el('span', className, link);
+    const a = el('a', className, `${url.hostname.replace(/^www\./, '')} ↗`);
+    a.href = url.href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.setAttribute('aria-label', `Dictionary entry for ${shown(form)} on ${url.hostname} (opens in a new tab)`);
+    return a;
+  }
+
+  const wordHash = (latin) => '#word=' + encodeURIComponent(latin);
+  const changeHash = (id) => '#change=' + encodeURIComponent(id);
 
   function safeUrl(value) {
     try {
@@ -155,7 +195,7 @@
   // ---------------------------------------------------------------- model
 
   function buildModel(files) {
-    const problems = { unknownChange: [], unknownCategory: [], badStatus: [], noCoords: [] };
+    const problems = { unknownChange: [], unknownCategory: [], badStatus: [], noCoords: [], wordMismatch: [] };
 
     // Varieties (points.csv)
     state.points = files.points.rows.map((row, i) => {
@@ -253,6 +293,33 @@
       state.words.get(id).push(row);
     });
 
+    // Latin words (word mode): the rows are (change, word) pairs, so group them by the exact,
+    // trimmed latin value. The first row's gloss, forms, IPA and links stand for the word.
+    files.words.rows.forEach((row) => {
+      const latin = cell(row, 'latin');
+      if (!latin) return;
+      if (!state.wordIndex.has(latin)) state.wordIndex.set(latin, { latin, first: row, rows: [] });
+      state.wordIndex.get(latin).rows.push(row);
+    });
+    const shared = ['gloss'];
+    varieties.forEach((p) => ['form', 'ipa', 'link'].forEach((s) => shared.push(`${p.id}_${s}`)));
+    state.wordIndex.forEach((word) => {
+      const differing = shared.filter((key) => word.rows.some((row) => cell(row, key) !== cell(word.first, key)));
+      if (!differing.length) return;
+      problems.wordMismatch.push(`${word.latin} (${differing.join(', ')})`);
+      differing.forEach((key) => console.warn(`[data check] ${word.latin}: rows disagree on ${key}; using "${cell(word.first, key)}". Values:`,
+        word.rows.map((row) => `${cell(row, 'change_id')}: "${cell(row, key)}"`)));
+    });
+    state.wordList = [...state.wordIndex.values()]
+      .map((word) => ({ word, key: fold(word.latin) }))
+      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.word.latin.localeCompare(b.word.latin)))
+      .map((x) => x.word);
+    // What the filter box matches: the Latin, the gloss and every form, folded.
+    state.wordList.forEach((word) => {
+      word.haystack = [word.latin, cell(word.first, 'gloss'), ...varieties.map((p) => formOf(word.first, p).form)]
+        .map(fold).filter(Boolean);
+    });
+
     return problems;
   }
 
@@ -262,6 +329,7 @@
       ['unknownCategory', (n) => `${n} ${plural(n, 'change', 'changes')} in changes.csv ${plural(n, 'uses a category_id that is', 'use category_ids that are')} not in categories.csv`],
       ['badStatus', (n) => `${n} status ${plural(n, 'value is', 'values are')} not yes / no / unclear / blank`],
       ['noCoords', (n) => `${n} ${plural(n, 'point is', 'points are')} missing coordinates in points.csv`],
+      ['wordMismatch', (n) => `${n} Latin ${plural(n, 'word has rows', 'words have rows')} in words.csv that disagree on the gloss, a form, IPA or link (the first row is used)`],
     ];
     const items = [];
     checks.forEach(([key, describe]) => {
@@ -310,7 +378,52 @@
     form.addEventListener('submit', (event) => event.preventDefault());
   }
 
+  /** Word mode's list: one radio per Latin word, LATIN ‘gloss’, filtered by the box above it. */
+  function renderWordMenu() {
+    const list = $('#word-list');
+    const form = $('#word-menu');
+    list.replaceChildren();
+    if (!state.wordList.length) {
+      list.append(el('p', 'prompt', 'No Latin words found in data/words.csv.'));
+      return;
+    }
+    state.wordList.forEach((word) => {
+      const label = el('label', 'menu-item');
+      const input = el('input');
+      input.type = 'radio';
+      input.name = 'word';
+      input.value = word.latin;
+      const body = el('span', 'item-body');
+      body.append(el('span', 'item-name', word.latin));
+      const gloss = cell(word.first, 'gloss');
+      body.append(' ', el('span', 'item-gloss', gloss ? `‘${gloss}’` : EMPTY));
+      label.append(input, body);
+      word.item = label;
+      list.append(label);
+    });
+    const none = el('p', 'word-list-empty', 'No Latin word matches.');
+    none.hidden = true;
+    list.append(none);
+
+    const filter = $('#word-filter');
+    filter.addEventListener('input', () => {
+      const needle = fold(filter.value);
+      let shownCount = 0;
+      state.wordList.forEach((word) => {
+        const match = !needle || word.haystack.some((text) => text.includes(needle));
+        word.item.hidden = !match;
+        if (match) shownCount++;
+      });
+      none.hidden = shownCount > 0;
+    });
+    form.addEventListener('change', (event) => {
+      if (event.target.name === 'word') selectWord(event.target.value);
+    });
+    form.addEventListener('submit', (event) => event.preventDefault());
+  }
+
   function renderPanel() {
+    if (state.mode === 'word') { renderWordPanel(); return; }
     const panel = $('#change-panel');
     panel.replaceChildren();
     const change = state.selected;
@@ -331,6 +444,63 @@
       ['Source', change.source],
       ['Note', change.note],
     ]);
+  }
+
+  /** Word mode's panel: the word, each language's form, and the sound changes it illustrates. */
+  function renderWordPanel() {
+    const panel = $('#change-panel');
+    panel.replaceChildren();
+    const word = state.selectedWord;
+    if (!word) {
+      panel.append(el('p', 'prompt', 'Choose a Latin word.'));
+      return;
+    }
+    const gloss = cell(word.first, 'gloss');
+    panel.append(el('h2', 'panel-name', `${word.latin} ${gloss ? `‘${gloss}’` : EMPTY}`));
+
+    const table = el('table', 'forms-table');
+    table.append(el('caption', 'visually-hidden', `Forms of ${word.latin}`));
+    state.points.filter((p) => p.id).forEach((point) => {
+      const { form, ipa, link } = formOf(word.first, point);
+      const tr = el('tr');
+      const th = el('th', null, placeLabel(point));
+      th.scope = 'row';
+      const tdForm = el('td', 'f-form', shown(form));
+      if (form && ipa) tdForm.append(' ', el('span', 'f-ipa', bracketed(ipa)));
+      const tdLink = el('td', 'f-link');
+      if (form && link) tdLink.append(dictLink(link, form));
+      tr.append(th, tdForm, tdLink);
+      table.append(tr);
+    });
+    panel.append(table);
+
+    panel.append(el('h3', 'panel-subhead', 'Sound changes this word illustrates'));
+    const list = el('ul', 'word-changes');
+    const notesShown = new Set();
+    word.rows.forEach((row) => {
+      const id = cell(row, 'change_id');
+      const change = state.changes.get(id);
+      const li = el('li');
+      if (change) {
+        const a = el('a', null, shown(change.name));
+        a.href = changeHash(change.id);
+        li.append(a);
+        const category = state.categories.get(change.categoryId);
+        const meta = [category ? category.label : change.categoryId, change.unit].filter(Boolean).join(' · ');
+        if (meta) li.append(el('span', 'wc-meta', meta));
+      } else {
+        li.append(el('span', null, shown(id)));
+      }
+      const derivation = cell(row, 'derivation');
+      const note = cell(row, 'note');
+      if (derivation) li.append(el('div', 'wc-text', derivation));
+      if (note && !notesShown.has(note)) {
+        notesShown.add(note);
+        li.append(el('div', 'wc-text wc-note', note));
+      }
+      list.append(li);
+    });
+    panel.append(list);
   }
 
   function appendFields(parent, className, pairs) {
@@ -356,7 +526,9 @@
   }
 
   function updateToggleLabel() {
-    $('#toggle-label').textContent = state.selected ? shown(state.selected.name) : 'Choose a sound change.';
+    $('#toggle-label').textContent = state.mode === 'word'
+      ? (state.selectedWord ? state.selectedWord.latin : 'Choose a Latin word.')
+      : (state.selected ? shown(state.selected.name) : 'Choose a sound change.');
   }
 
   // ---------------------------------------------------------------- map
@@ -470,7 +642,7 @@
     // partly covered, and lay it out again when the panel closes.
     const panelOpen = !$('#sidebar').classList.contains('collapsed');
     if (NARROW.matches && panelOpen && state.map.getSize().y < PHONE_MIN_FIT) return;
-    if (NARROW.matches && !state.viewTouched && !popupOpen) fitNarrow();
+    if (NARROW.matches && !state.viewTouched && !popupOpen && !state.holdView) fitNarrow();
     else placeLabels();
   }
 
@@ -750,6 +922,13 @@
     // Phones show the language alone; the city stays in the popup and the marker's spoken name.
     wrap.append(el('span', 'lbl-name', NARROW.matches ? shown(point.language) : placeLabel(point)));
     if (status) wrap.append(el('span', `lbl-status is-${status.key}`, status.short));
+    if (state.mode === 'word' && state.selectedWord) {
+      // Word mode: the selected word's form in italics, with its IPA if there is one.
+      const { form, ipa } = formOf(state.selectedWord.first, point);
+      const line = el('span', 'lbl-form', shown(form));
+      if (form && ipa) line.append(' ', el('span', 'lbl-ipa', bracketed(ipa)));
+      wrap.append(line);
+    }
     return wrap;
   }
 
@@ -759,7 +938,9 @@
       marker.setStyle(MARKER_STYLE[status ? status.style : 'neutral']);
       marker.setTooltipContent(labelNode(point, status));
       const node = marker.getElement();
-      if (node) node.setAttribute('aria-label', placeLabel(point) + (status ? `: ${status.text}` : ''));
+      let spoken = placeLabel(point) + (status ? `: ${status.text}` : '');
+      if (state.mode === 'word' && state.selectedWord) spoken += `: ${shown(formOf(state.selectedWord.first, point).form)}`;
+      if (node) node.setAttribute('aria-label', spoken);
       if (status && status.key === 'yes') marker.bringToFront();
       if (marker.isPopupOpen()) marker.getPopup().update();
     });
@@ -769,6 +950,18 @@
   function popupNode(point) {
     const root = el('div', 'pop');
     root.append(el('h3', 'pop-title', placeLabel(point)));
+
+    if (state.mode === 'word') {
+      const word = state.selectedWord;
+      if (!word) return root; // header only
+      const { form, ipa, link } = formOf(word.first, point);
+      const line = el('p', 'pop-form');
+      line.append(el('span', 'w-form', shown(form)));
+      if (form && ipa) line.append(' ', el('span', 'w-ipa', bracketed(ipa)));
+      root.append(line);
+      if (form && link) root.append(dictLink(link, form, 'w-link'));
+      return root;
+    }
 
     const change = state.selected;
     if (!change) return root; // header only
@@ -792,7 +985,16 @@
 
       const li = el('li', 'word');
       const line = el('div', 'w-line');
-      line.append(el('span', 'w-latin', shown(cell(row, 'latin'))), ' ');
+      const latin = cell(row, 'latin');
+      if (latin) {
+        // The Latin word opens word mode with it selected.
+        const a = el('a', 'w-latin', latin);
+        a.href = wordHash(latin);
+        a.title = 'Show this word in word mode';
+        line.append(a, ' ');
+      } else {
+        line.append(el('span', 'w-latin', EMPTY), ' ');
+      }
       line.append(el('span', 'w-gloss', gloss ? `‘${gloss}’` : EMPTY), ' → ');
       line.append(el('span', 'w-form', shown(form)));
       if (ipa) {
@@ -801,19 +1003,7 @@
       }
       li.append(line);
 
-      if (link) {
-        const url = safeUrl(link);
-        if (url) {
-          const a = el('a', 'w-link', `${url.hostname.replace(/^www\./, '')} ↗`);
-          a.href = url.href;
-          a.target = '_blank';
-          a.rel = 'noopener noreferrer';
-          a.setAttribute('aria-label', `Dictionary entry for ${shown(form)} on ${url.hostname} (opens in a new tab)`);
-          li.append(a);
-        } else {
-          li.append(el('div', 'w-link', link));
-        }
-      }
+      if (link) li.append(dictLink(link, form, 'w-link'));
       if (derivation) li.append(el('div', 'w-deriv', derivation));
       if (note) li.append(el('div', 'w-note', note));
       list.append(li);
@@ -824,8 +1014,46 @@
 
   // ---------------------------------------------------------------- selection + URL
 
+  /**
+   * Record a choice in the address bar as a new history entry, so Back returns to the one before.
+   * '' means no hash at all (sound-change mode with nothing selected).
+   */
+  function pushHash(hash) {
+    if ((location.hash || '') === hash) return;
+    history.pushState(null, '', hash || location.pathname + location.search);
+  }
+
+  /**
+   * Switch between 'change' and 'word' mode. The map view stays where it is; the selection of
+   * the mode being left is cleared. Selecting something afterwards is up to the caller.
+   */
+  function setMode(mode) {
+    if (mode !== 'word') mode = 'change';
+    document.querySelectorAll('input[name="mode"]').forEach((input) => { input.checked = input.value === mode; });
+    if (state.mode === mode) return;
+    state.mode = mode;
+    if (mode === 'word') {
+      state.selected = null;
+      document.querySelectorAll('#change-menu input[name="change"]').forEach((input) => { input.checked = false; });
+    } else {
+      state.selectedWord = null;
+      document.querySelectorAll('#word-menu input[name="word"]').forEach((input) => { input.checked = false; });
+    }
+    $('#change-menu').hidden = mode === 'word';
+    $('#word-menu').hidden = mode !== 'word';
+    $('.legend-status').hidden = mode === 'word';
+    $('.legend-word').hidden = mode !== 'word';
+    $('#change-panel').setAttribute('aria-label', mode === 'word' ? 'Selected Latin word' : 'Selected sound change');
+    renderPanel();
+    state.holdView = true; // a mode switch never re-zooms, even on a phone
+    try { refreshMarkers(); } finally { state.holdView = false; }
+    updateToggleLabel();
+  }
+
+  /** Sound-change mode: select a change by id (null for none). */
   function select(id, options) {
     const updateHash = !options || options.updateHash !== false;
+    if (state.mode !== 'change') setMode('change');
     const change = state.changes.get(id) || null;
     state.selected = change;
     document.querySelectorAll('#change-menu input[name="change"]').forEach((input) => {
@@ -834,24 +1062,54 @@
     renderPanel();
     refreshMarkers();
     updateToggleLabel();
-    if (change && updateHash) {
-      const hash = '#change=' + encodeURIComponent(change.id);
-      if (location.hash !== hash) history.replaceState(null, '', hash);
-    }
+    if (change && updateHash) pushHash(changeHash(change.id));
   }
 
-  function changeIdFromHash() {
-    return new URLSearchParams(location.hash.replace(/^#/, '')).get('change');
+  /** Word mode: select a Latin word by its exact latin value (null for none). */
+  function selectWord(latin, options) {
+    const updateHash = !options || options.updateHash !== false;
+    if (state.mode !== 'word') setMode('word');
+    const word = state.wordIndex.get(latin) || null;
+    state.selectedWord = word;
+    document.querySelectorAll('#word-menu input[name="word"]').forEach((input) => {
+      input.checked = !!word && input.value === word.latin;
+    });
+    renderPanel();
+    refreshMarkers();
+    updateToggleLabel();
+    if (word && updateHash) pushHash(wordHash(word.latin));
   }
 
+  /** #change=<id> or #word=<latin>, with the value decoded ('' when absent or malformed). */
+  function readHash() {
+    const raw = location.hash.replace(/^#/, '');
+    const eq = raw.indexOf('=');
+    const key = eq < 0 ? raw : raw.slice(0, eq);
+    let value = eq < 0 ? '' : raw.slice(eq + 1);
+    try { value = decodeURIComponent(value); } catch (err) { value = ''; }
+    return { key, value: value.trim() };
+  }
+
+  /** Open the mode and selection the address asks for; anything unknown selects nothing. */
   function applyHash() {
-    const id = changeIdFromHash();
-    if (id && state.changes.has(id)) {
-      select(id, { updateHash: false });
-      return true;
+    const { key, value } = readHash();
+    if (key === 'word') {
+      if (value && !state.wordIndex.has(value)) console.warn(`[url] #word=${value} is not a latin value in words.csv.`);
+      selectWord(state.wordIndex.has(value) ? value : null, { updateHash: false });
+    } else {
+      if (key === 'change' && value && !state.changes.has(value)) console.warn(`[url] #change=${value} is not a change_id in changes.csv.`);
+      select(key === 'change' && state.changes.has(value) ? value : null, { updateHash: false });
     }
-    if (id) console.warn(`[url] #change=${id} is not a change_id in changes.csv.`);
-    return false;
+  }
+
+  function initModeSwitch() {
+    document.querySelectorAll('input[name="mode"]').forEach((input) => {
+      input.addEventListener('change', () => {
+        if (!input.checked) return;
+        setMode(input.value);
+        pushHash(input.value === 'word' ? '#word=' : '');
+      });
+    });
   }
 
   // ---------------------------------------------------------------- start
@@ -880,10 +1138,12 @@
 
     const problems = buildModel({ points, categories, changes, words });
     renderMenu();
+    renderWordMenu();
+    initModeSwitch();
     addMarkers();
     reportProblems(problems);
 
-    if (!applyHash()) select(null, { updateHash: false });
+    applyHash();
     window.addEventListener('hashchange', applyHash);
   }
 

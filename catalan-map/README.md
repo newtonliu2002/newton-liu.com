@@ -1,8 +1,21 @@
-# Catalan–Castilian sound-change map (v1, Explore mode)
+# Catalan–Castilian sound-change map (v2: two modes)
 
-A static interactive map. Five points stand for five Romance languages. Pick a sound change from the menu, and each point is coloured by whether that language underwent it. Click a point (or its label) to see example words with dictionary links.
+A static interactive map. Five points stand for five Romance languages. A switch under the title picks one of two modes:
 
-**All linguistic content lives in the CSV files in `data/`.** The code holds none, so you correct or extend the map by editing those files only.
+- **By sound change.** Pick a change from the menu, and each point is coloured by whether that language underwent it. Click a point (or its label) to see example words with dictionary links. Each word's Latin form links to word mode.
+- **By Latin word.** Pick a Latin word from the list (alphabetical, with a filter box that matches the Latin, the meaning or any form). Each point's label shows that language's form. The panel shows a table of the forms and the sound changes the word illustrates, each linking back to sound-change mode. The points are not coloured in this mode.
+
+**All linguistic content lives in the CSV files in `data/`, exported from the Google Sheet "Catalan Word Changes".** The code holds none and assumes no number of words, changes or varieties.
+
+## Update the data from the sheet
+
+The sheet is the master copy. After it changes, run one command:
+
+```bash
+sh ~/newton-liu.com/catalan-map/update-data.sh
+```
+
+It downloads the five tabs (changes, words, categories, points, lexical) into `data/<tab>.csv`, UTF-8, in the sheet's own column order. It prints each tab's row count. The sheet must stay readable by anyone with the link. The script never changes the sheet. Then reload the page and check the yellow data-check notice (below). `lexical.csv` is exported but not shown yet.
 
 It is part of newton-liu.com: it lives in the website's repository at `~/newton-liu.com/catalan-map/`, is published at <https://newton-liu.com/catalan-map/>, and is listed on the Projects page. **This folder is the one to edit.**
 
@@ -12,7 +25,8 @@ index.html   page structure; the title and subtitle are near the top of <body>
              in <title> and og:title (the name link previews show)
 style.css    look and layout
 app.js       reads data/*.csv and draws the menu, panel and map
-data/        points.csv, categories.csv, changes.csv, words.csv
+data/        points.csv, categories.csv, changes.csv, words.csv, lexical.csv
+update-data.sh  re-exports data/ from the Google Sheet
 SPEC.md      the build spec (v1, Explore mode): the rules the code follows
 ```
 
@@ -31,7 +45,7 @@ Then open <http://localhost:8000>. Press Ctrl-C in Terminal to stop the server. 
 
 ## Edit the CSVs
 
-You can use Excel, Numbers, Google Sheets or a text editor. **Always save as CSV in UTF-8** so characters like ĕ, ʎ and ñ survive:
+Edit the Google Sheet, then run `update-data.sh`; a CSV edited by hand is overwritten by the next export. If you ever edit a CSV directly, you can use Excel, Numbers, Google Sheets or a text editor. **Always save as CSV in UTF-8** so characters like ĕ, ʎ and ñ survive:
 
 - **Excel:** File ▸ Save As ▸ *CSV UTF-8 (Comma delimited) (.csv)*. Plain "CSV" turns ĕ, ʎ and ñ into `?`.
 - **Numbers:** File ▸ Export To ▸ CSV…, then under Advanced Options choose Text Encoding *Unicode (UTF-8)*.
@@ -74,7 +88,9 @@ Add a row to `words.csv`:
 - `latin`, `gloss`, and optionally `derivation` and `note`.
 - For each variety: `<id>_form`, `<id>_ipa` (written without brackets, e.g. `aˈɾina`; the map adds `[ ]`) and `<id>_link` (a full `https://` dictionary URL).
 
-A word that illustrates several changes gets one row per change. In the popup it shows as `LATIN ‘gloss’ → form [ipa]`, with the link, derivation and note below.
+A word that illustrates several changes gets one row per change. In sound-change mode's popup it shows as `LATIN ‘gloss’ → form [ipa]`, with the link, derivation and note below.
+
+Word mode groups the rows by their exact `latin` value (spaces at the ends ignored), so all the rows of one word must spell it identically. They must also agree on the gloss and every form, IPA and link; if they don't, the first row wins and the data check says so. A new Latin word appears in word mode's list on reload. Links: `…/#word=<latin>` (URL-encoded, e.g. `#word=F%C5%8ELIA`) and `…/#change=<change_id>`; Back steps through earlier selections.
 
 ## Add a variety (a sixth point)
 
@@ -92,6 +108,7 @@ On load, the page checks the CSVs. If something is wrong, it shows a yellow noti
 - a `category_id` in `changes.csv` that isn't in `categories.csv` (such changes are listed under "Uncategorised")
 - a status other than yes / no / unclear / blank (the point is drawn as No data)
 - a point without valid coordinates (it is not drawn)
+- rows of the same Latin word that disagree on the gloss or any form, IPA or link (the first row's values are used)
 
 ## Publish a change
 

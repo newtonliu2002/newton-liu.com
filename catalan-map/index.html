@@ -42,17 +42,39 @@
           <p class="byline"><a href="../">Newton Liu</a></p>
         </header>
 
+        <!-- The two modes. Radio inputs, so arrow keys move between them. -->
+        <fieldset class="mode-switch">
+          <legend class="visually-hidden">View</legend>
+          <label class="mode-option">
+            <input type="radio" name="mode" value="change" checked>
+            <span>By sound change</span>
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="mode" value="word">
+            <span>By Latin word</span>
+          </label>
+        </fieldset>
+
         <div id="notices" role="status"></div>
 
         <form id="change-menu" aria-label="Sound changes">
           <p class="loading">Loading data…</p>
         </form>
 
+        <form id="word-menu" aria-label="Latin words" hidden>
+          <label class="word-filter">
+            <span class="visually-hidden">Filter the Latin words</span>
+            <input type="search" id="word-filter" placeholder="Filter: Latin, meaning or a form" autocomplete="off" spellcheck="false">
+          </label>
+          <div id="word-list"></div>
+        </form>
+
         <section id="change-panel" aria-live="polite" aria-label="Selected sound change"></section>
 
         <section class="legend" aria-label="Legend">
           <h2 class="section-label">Legend</h2>
-          <ul>
+          <p class="legend-word" hidden>Labels show each language's form of the selected word. Colors show sound changes: pick one of this word's changes to color the map.</p>
+          <ul class="legend-status">
             <li>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="#23395B" stroke="#FFFFFF" stroke-width="2"/></svg>
               Underwent this change

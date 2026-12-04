@@ -1746,11 +1746,40 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
   - **Build only what the spec lists.** Story mode, the c. 1250 / today
     toggle (`old_cas_form`, `old_cat_form`: loaded, not shown), the
     word-differences tab and audio are "Later".
-- **The content is `data/*.csv`**, Newton's to write and correct.
-  README.md explains editing (save as CSV UTF-8), adding a change, a word
-  or a variety, and publishing. On load the page checks the data (unknown
-  change_id or category_id, a bad status, a point without coordinates) and
-  shows a sidebar notice; see the console for the full list.
+- **The content is `data/*.csv`, exported from the Google Sheet "Catalan
+  Word Changes"** (Newton's research assistant owns it; Newton, 2026-12-04).
+  `sh catalan-map/update-data.sh` re-exports all five tabs (changes gid 0,
+  words 1, categories 2, points 3, lexical 4) with the sheet's public CSV
+  export. **Never edit the sheet and never write linguistic content into the
+  CSVs**; if data looks wrong or missing, tell Newton. lexical.csv is
+  exported but unused.
+- **On load** the page checks the data and shows a sidebar notice (full
+  list in the console). It checks for:
+  - an unknown change_id or category_id;
+  - a bad status;
+  - a point without coordinates;
+  - rows of one Latin word that disagree on gloss, form, IPA or link (the
+    first row is used).
+- **Two modes (v2, 2026-12-04):** a switch under the title, "By sound
+  change" | "By Latin word" (radio inputs).
+  - **By sound change** is v1, plus a link on each popup's Latin word that
+    opens word mode.
+  - **By Latin word:**
+    - Rows are grouped by the exact trimmed `latin` value, then listed
+      A–Z by `fold()`, which ignores case, diacritics and non-letters.
+    - The filter box matches the Latin, the gloss or any form.
+    - **No colours:** markers stay neutral and labels add the form in
+      italics. Newton: colours, if they come, will be computed from
+      words.csv and changes.csv, never from hand-set levels, so don't add
+      columns for them.
+    - **The panel** shows a forms table, then "Sound changes this word
+      illustrates", each change linked to `#change=`.
+  - **Addresses** are `#change=<id>` and `#word=<latin>`, URL-encoded.
+    Every selection is a history entry (pushState), so Back works.
+    Switching modes keeps the view (`holdView`) and clears the other
+    mode's selection.
+  - **Count-free:** the code assumes no number of words (47 now, about 100
+    planned).
 - **Exceptions to this site's conventions, inside this folder only:**
   - Leaflet 1.9.4 (unpkg, SRI-pinned) and PapaParse 5.4.1 (cdnjs), from CDNs,
     as the spec asks.
