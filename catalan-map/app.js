@@ -1334,6 +1334,9 @@
       const line = el('span', 'lbl-form', shown(form));
       if (form && ipa) line.append(' ', el('span', 'lbl-ipa', bracketed(ipa)));
       wrap.append(line);
+      // The sound change right under the word (Newton, 2026-12-04), so the label says it
+      // without opening the popup.
+      if (state.wordChange) wrap.append(el('span', 'lbl-change', shown(state.wordChange.name)));
     }
     // Word mode leaves the status to the colours (Newton, 2026-12-04); the marker's spoken
     // name still says it.
