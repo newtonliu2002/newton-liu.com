@@ -948,6 +948,11 @@ profile's world total and every country but Malaysia. Since 2026-11-14
 read signed in from ebird.org/lifelist?r=<code>) is laid over the export's
 counts and adds regions the export lacks (Nova Scotia): eBird recounts old
 sightings after a taxonomy change, which an old export can't (1,373 → 1,396).
+Since 2026-12-04 it builds from birdmap-ebird.json ALONE when the export is
+missing (his Photography folder left the Desktop): MATCH now names the
+outline for every code that has no ISO one (CN numbers, PR, VI, BS-NP), so
+no coordinates are needed. A new such code (a new PR municipality, Chinese
+province or similar) needs a MATCH line. 1,396 → 1,409 then, Georgia added.
 It downloads the outlines once into `_arrange/geo-src/` and restamps the
 data-src. New counts: refresh birdmap-ebird.json from eBird (or a fresh
 export), update the caption's 截至 month in about.html, then rerun; a new

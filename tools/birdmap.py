@@ -86,7 +86,16 @@ NAME_FIELD = {"MA": "name"}      # Morocco's own spelling ("Souss - Massa - Dra�
 # eBird regions whose checklists sit on a border or a coast, where the
 # outlines can't tell (Guajataca is on the Quebradillas–Isabela line; the
 # Maricao forest spans Maricao and San Germán).
-MATCH = {"PR-QB": "Quebradillas", "PR-SG": "San Germán"}
+# eBird codes with no ISO outline of their own. These were first matched by
+# where his checklists fall; written out here (2026-12-04) so the map also
+# builds from tools/birdmap-ebird.json alone, without the export.
+MATCH = {"PR-QB": "Quebradillas", "PR-SG": "San Germán", "PR-AC": "Arecibo", "PR-CB": "Ceiba",
+         "PR-CR": "Cabo Rojo", "PR-FJ": "Fajardo", "PR-GC": "Guánica", "PR-LJ": "Lajas",
+         "PR-MR": "Maricao", "PR-RG": "Río Grande", "PR-SJ": "San Juan", "PR-YU": "Yauco",
+         "VI-SJ": "St. John", "VI-ST": "St. Thomas", "BS-NP": "New Providence",
+         "CN-13": "CN-HE", "CN-31": "CN-SH", "CN-33": "CN-ZJ", "CN-36": "CN-JX", "CN-44": "CN-GD",
+         "CN-45": "CN-GX", "CN-46": "CN-HI", "CN-51": "CN-SC", "CN-53": "CN-YN", "CN-63": "CN-QH",
+         "CN-64": "CN-NX"}
 EBIRD_NAME = {"Yukon": "Yukon Territory", "Saint John": "St. John", "Saint Thomas": "St. Thomas",
               "Saint Croix": "St. Croix"}   # where eBird's name differs
 USPS = {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California",
@@ -260,7 +269,10 @@ def counts(export):
     positions (for matching outlines only; never written)."""
     tax = {t["SCIENTIFIC_NAME"]: t for t in csv.DictReader(open(os.path.join(SRC, "ebird-taxonomy.csv"), encoding="utf-8"))}
     world, country, region, where = set(), defaultdict(set), defaultdict(set), defaultdict(set)
-    for r in csv.DictReader(open(export, encoding="utf-8")):
+    if not os.path.exists(export):   # eBird's own totals alone (his export moved, 2026-12)
+        assert os.path.exists(EBIRD), "no export at %s and no %s" % (export, EBIRD)
+        print("no export at %s: counts from %s only" % (export, os.path.basename(EBIRD)))
+    for r in (csv.DictReader(open(export, encoding="utf-8")) if os.path.exists(export) else []):
         code = r["State/Province"]; cc = code.split("-")[0]
         try: where[code].add((float(r["Longitude"]), float(r["Latitude"])))
         except ValueError: pass
