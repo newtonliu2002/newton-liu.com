@@ -234,7 +234,7 @@
   {
    "id": "south-florida-2026-11-20",
    "name": "Miami · Everglades · Florida Keys",
-   "where": "Richmond – Washington, D.C. – Miami – Everglades – Miami – Biscayne – Miami – Long Key – Miami – Richmond",
+   "where": "Drive: Richmond – Washington, D.C. – Miami – Everglades – Miami – Biscayne – Miami – Long Key – Miami – Richmond",
    "start": "2026-11-20",
    "end": "2026-11-30",
    "route": "south-florida-2026-11-20",
@@ -242,7 +242,7 @@
     { "name": "Richmond", "lat": 37.5407, "lng": -77.436, "date": "2026-11-20" },
     { "name": "Washington, D.C.", "lat": 38.9072, "lng": -77.0369, "date": "2026-11-20" },
     { "name": "Miami", "lat": 25.7617, "lng": -80.1918 },
-    { "name": "Everglades National Park", "lat": 25.2866, "lng": -80.8987 },
+    { "name": "Everglades National Park", "lat": 25.1416, "lng": -80.9248 },
     { "name": "Biscayne National Park", "lat": 25.4824, "lng": -80.2083 },
     { "name": "Long Key State Park", "lat": 24.8148, "lng": -80.8232 }
    ]

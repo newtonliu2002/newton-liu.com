@@ -291,7 +291,7 @@
       "Drive: Richmond – Washington, D.C. – Wellesley – Halifax – Peggy's Cove – Lunenburg – Baccaro Point – Cape Sable Island – Acadia – Richmond": "自驾：里士满 – 华盛顿 – Wellesley – 哈利法克斯 – Peggy's Cove – Lunenburg – Baccaro角 – Cape Sable岛 – Acadia – 里士满",
       "Drive: Richmond – Charlottesville – Tysons Corner – Washington, D.C. – Richmond": "自驾：里士满 – Charlottesville – Tysons Corner – 华盛顿 – 里士满",
       "Nova Scotia": "新斯科舍",
-      "Richmond – Washington, D.C. – Miami – Everglades – Miami – Biscayne – Miami – Long Key – Miami – Richmond": "里士满 – 华盛顿 – 迈阿密 – Everglades – 迈阿密 – Biscayne – 迈阿密 – Long Key – 迈阿密 – 里士满"
+      "Drive: Richmond – Washington, D.C. – Miami – Everglades – Miami – Biscayne – Miami – Long Key – Miami – Richmond": "自驾：里士满 – 华盛顿 – 迈阿密 – Everglades – 迈阿密 – Biscayne – 迈阿密 – Long Key – 迈阿密 – 里士满"
     },
     pins: {
       // Major cities, fully Chinese, and Fairbanks and Juneau (Newton,
