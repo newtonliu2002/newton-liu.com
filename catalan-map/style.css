@@ -600,3 +600,45 @@ a.w-latin { color: var(--navy); }
 }
 
 .word-category select:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
+
+/* ---------- Clickable IPA (data/sounds.csv) ---------- */
+
+/* Inline, in the surrounding font and size. The padding widens the tap area and the equal
+   negative margin gives it back, so the line neither moves nor grows. */
+.ipa-sound {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  margin: -0.2em -0.08em;
+  padding: 0.2em 0.08em;
+  line-height: inherit;
+  vertical-align: baseline;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  -webkit-tap-highlight-color: transparent;
+}
+.ipa-sound:hover,
+.ipa-sound:focus-visible { color: var(--navy); text-decoration-style: solid; background: var(--navy-tint); }
+.ipa-sound:focus-visible { outline: 2px solid var(--navy); outline-offset: 0; }
+.ipa-sound.is-playing { color: var(--navy); background: var(--pale); text-decoration-style: solid; }
+@media (pointer: coarse) {
+  .ipa-sound { margin: -0.3em -0.2em; padding: 0.3em 0.2em; }
+}
+
+/* A change name whose IPA plays: the name is text, the arrow after it the link. */
+.wc-go { color: var(--navy); text-decoration: none; }
+.wc-go:hover, .wc-go:focus-visible { text-decoration: underline; }
+
+.sound-credits { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.sound-credits summary { cursor: pointer; color: var(--navy); }
+.sound-credits summary:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.sound-credits ul { margin: 8px 0 0; padding: 0 0 0 1.1em; }
+.sound-credits li { margin: 0 0 4px; overflow-wrap: anywhere; }
+.sound-credits .sc-symbol { font-family: var(--ipa); color: var(--ink); }
+.sound-credits a { color: var(--navy); }
+.wc-name { font-weight: 600; color: var(--navy); }

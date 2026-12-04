@@ -100,6 +100,17 @@ Word mode groups the rows by their exact `latin` value (spaces at the ends ignor
 
 Add the new columns at the end of each file, so the existing columns keep their places. No code changes are needed. If a column is missing, the browser console says which one.
 
+## Clickable IPA sounds (data/sounds.csv, optional)
+
+Every IPA symbol written between slashes or square brackets (`/ʒ/`, `[ˈbakə]`, with no space, comma or semicolon inside) becomes a small play button when `data/sounds.csv` lists it. The file comes from the sheet's `sounds` tab: put that tab's gid in `SOUNDS_GID` in `update-data.sh` once the tab exists. Its columns are `symbol`, `name`, `audio` (a full `https://` URL, used exactly as given), `credit` and `file_page`; extra columns are ignored.
+
+- **Where:** the sound-change panel (name, detail, description, note), word mode's panel (the change names under "Sound changes this word illustrates", derivations, notes, the IPA column), and the popups (IPA, derivation, note). Not in the menus or the map labels, where a click selects or opens instead. A change name with a playable symbol is plain text there, and the → after it opens the change.
+- **Splitting:** left to right, longest symbol first, so `tʃ` and `s̪` stay whole when listed. A combining mark not listed with its letter stays plain text. Stress (`ˈ ˌ`), length (`ː :`), the syllable dot and parentheses are never part of a button. Symbols not in the file and the delimiters stay plain text.
+- **Playing:** one sound at a time; clicking the same symbol restarts it; the button shows its playing state until the end. A file that fails to load is a console warning. `playAudio(url, trigger)` in app.js is meant to be reused for recordings of whole words later.
+- **Credits:** "Sound credits" (collapsed) at the foot of the sidebar lists every row; hidden without the file.
+- **Check:** the data notice warns about a row with an empty `symbol` or an `audio` that isn't `https://`.
+- Without `sounds.csv` the map is exactly as before: IPA is plain text and there is no credits section.
+
 ## Data checks
 
 On load, the page checks the CSVs. If something is wrong, it shows a yellow notice in the sidebar and logs the full list in the browser console (View ▸ Developer ▸ JavaScript Console). It checks for:

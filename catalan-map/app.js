@@ -54,6 +54,8 @@
     selectedWord: null,    // the selected word, or null
     wordChange: null,      // word mode: the change that colours the map (one of the word's changes)
     wordCategory: null,    // word mode: the category the list is filtered to, or null for all
+    sounds: new Map(),     // IPA symbol (NFC) -> { symbol, name, audio, credit, filePage }, from sounds.csv
+    soundKeys: [],         // the symbols that can be matched, longest first
     map: null,
     markers: [],           // { point, marker }
   };
@@ -169,6 +171,183 @@
     }
   }
 
+  // ---------------------------------------------------------------- sounds
+  //
+  // Clickable IPA. data/sounds.csv (optional) maps an IPA symbol to a name and a recording.
+  // Without it, IPA stays plain text. Phase 2 (recordings of whole words) is meant to reuse
+  // playAudio() below with its own trigger elements.
+
+  // Never part of a clickable symbol: stress, length, the syllable dot, parentheses.
+  const IPA_PLAIN = /[ˈˌː:.()]/u;
+  // An IPA group: /…/ or […] with no space, comma or semicolon inside.
+  const IPA_GROUP = /\/([^/\s,;]+)\/|\[([^\]\s,;]+)\]/gu;
+
+  const player = { audio: null, url: '', trigger: null };
+
+  function markPlaying(trigger, on) {
+    if (!trigger) return;
+    trigger.classList.toggle('is-playing', on);
+  }
+
+  /**
+   * Play one recording, stopping whatever else is playing. Pressing the same trigger again
+   * restarts it. `trigger` (optional) shows the playing state until the sound ends.
+   * One <audio> element, created on first use, without preloading; play() runs inside the
+   * click, which Safari on iPhone requires.
+   */
+  function playAudio(url, trigger) {
+    if (!player.audio) {
+      const audio = new Audio();
+      audio.preload = 'none';
+      // A pause that a restart follows (the next sound, or the same one again) arrives after
+      // play() has been called again; by then the element is no longer paused, so it is ignored.
+      const done = () => { if (audio.paused) markPlaying(player.trigger, false); };
+      audio.addEventListener('ended', done);
+      audio.addEventListener('pause', done);
+      audio.addEventListener('error', () => {
+        done();
+        if (audio.getAttribute('src')) console.warn(`[sound] Could not play ${audio.getAttribute('src')}`);
+      });
+      player.audio = audio;
+    }
+    const audio = player.audio;
+    audio.pause();
+    markPlaying(player.trigger, false);
+    if (player.url !== url) {
+      audio.src = url;
+      player.url = url;
+    }
+    try { audio.currentTime = 0; } catch (err) { /* not loaded yet: it starts at 0 anyway */ }
+    player.trigger = trigger || null;
+    markPlaying(player.trigger, true);
+    const playing = audio.play();
+    if (playing && playing.catch) {
+      playing.catch((err) => {
+        if (err && err.name === 'AbortError') return; // stopped by the next sound
+        markPlaying(trigger, false);
+        console.warn(`[sound] Could not play ${url}: ${err && err.message ? err.message : err}`);
+      });
+    }
+  }
+
+  function soundButton(sound) {
+    const button = el('button', 'ipa-sound', sound.symbol);
+    button.type = 'button';
+    if (sound.name) button.title = sound.name;
+    button.setAttribute('aria-label', `Play ${sound.symbol}${sound.name ? `, ${sound.name}` : ''}`);
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation(); // e.g. inside a popup or a list item
+      playAudio(sound.audio, button);
+    });
+    return button;
+  }
+
+  /** Split one IPA group (without its delimiters) into plain text and sound buttons. */
+  function appendIpaGroup(parent, group) {
+    let plain = '';
+    const flush = () => { if (plain) { parent.append(plain); plain = ''; } };
+    let i = 0;
+    while (i < group.length) {
+      // Longest symbol first, so affricates (tʃ) and symbol + diacritic (s̪) stay whole.
+      const sound = IPA_PLAIN.test(group[i]) ? null
+        : state.soundKeys.map((key) => (group.startsWith(key, i) ? state.sounds.get(key) : null)).find(Boolean);
+      if (sound) {
+        flush();
+        parent.append(soundButton(sound));
+        i += sound.symbol.length;
+      } else {
+        const ch = String.fromCodePoint(group.codePointAt(i));
+        plain += ch;
+        i += ch.length;
+      }
+    }
+    flush();
+  }
+
+  /**
+   * Text with every IPA symbol inside /…/ or […] that sounds.csv knows made a play button.
+   * Everything else (and all of it, without sounds.csv) stays plain text.
+   */
+  function ipaText(text) {
+    const value = String(text == null ? '' : text);
+    if (!state.sounds.size) return document.createTextNode(value);
+    const out = document.createDocumentFragment();
+    const source = value.normalize('NFC');
+    let last = 0;
+    source.replace(IPA_GROUP, (match, slashed, bracketedGroup, offset) => {
+      const group = slashed != null ? slashed : bracketedGroup;
+      const open = match[0];
+      out.append(source.slice(last, offset) + open);
+      appendIpaGroup(out, group);
+      out.append(match[match.length - 1]);
+      last = offset + match.length;
+      return match;
+    });
+    out.append(source.slice(last));
+    out.normalize();
+    return out;
+  }
+
+  /** el(), with the text's IPA made playable. */
+  function ipaEl(tag, className, text) {
+    const node = el(tag, className);
+    node.append(ipaText(text));
+    return node;
+  }
+
+  /** sounds.csv -> state.sounds; returns the rows that fail the data check. */
+  function buildSounds(file) {
+    const bad = [];
+    file.rows.forEach((row, i) => {
+      const symbol = cell(row, 'symbol').normalize('NFC');
+      const audio = cell(row, 'audio');
+      const where = `sounds.csv row ${i + 2}`;
+      if (!symbol) { bad.push(`${where}: no symbol`); return; }
+      if (!/^https:\/\//i.test(audio)) bad.push(`${where} (${symbol}): audio is not an https:// URL`);
+      if (!audio) return;
+      if (state.sounds.has(symbol)) {
+        console.warn(`[data] sounds.csv: "${symbol}" appears more than once; only the first row is used.`);
+        return;
+      }
+      state.sounds.set(symbol, {
+        symbol,
+        name: cell(row, 'name'),
+        audio, // used exactly as given
+        credit: cell(row, 'credit'),
+        filePage: cell(row, 'file_page'),
+      });
+    });
+    // Symbols with stress, length or syllable marks would make those marks clickable: left out.
+    state.soundKeys = [...state.sounds.keys()].filter((key) => !IPA_PLAIN.test(key))
+      .sort((a, b) => b.length - a.length);
+    return bad;
+  }
+
+  /** "Sound credits" at the foot of the sidebar: every sounds.csv row. Hidden without the file. */
+  function renderSoundCredits() {
+    const box = $('#sound-credits');
+    if (!box) return;
+    const list = box.querySelector('ul');
+    list.replaceChildren();
+    state.sounds.forEach((sound) => {
+      const li = el('li');
+      li.append(el('strong', 'sc-symbol', sound.symbol));
+      li.append(` — ${shown(sound.name)} — ${shown(sound.credit)}`);
+      const url = safeUrl(sound.filePage);
+      if (url) {
+        const a = el('a', null, 'file page ↗');
+        a.href = url.href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.setAttribute('aria-label', `Recording of ${sound.symbol} on ${url.hostname} (opens in a new tab)`);
+        li.append(' (', a, ')');
+      }
+      list.append(li);
+    });
+    box.hidden = !state.sounds.size;
+  }
+
   // ---------------------------------------------------------------- notices
 
   function addNotice(title, items) {
@@ -192,7 +371,8 @@
 
   // ---------------------------------------------------------------- loading
 
-  async function loadCsv(name) {
+  async function loadCsv(name, options) {
+    const optional = !!(options && options.optional);
     try {
       const res = await fetch(DATA_DIR + name, { cache: 'no-cache' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -206,7 +386,8 @@
         console.warn(`[data] ${name}: ${e.message}` + (e.row != null ? ` (data row ${e.row + 1})` : '')));
       return { name, rows: parsed.data, fields: parsed.meta.fields || [], error: null };
     } catch (err) {
-      console.warn(`[data] Could not load ${DATA_DIR}${name}: ${err.message}`);
+      if (optional) console.info(`[data] No ${DATA_DIR}${name} (${err.message}); carrying on without it.`);
+      else console.warn(`[data] Could not load ${DATA_DIR}${name}: ${err.message}`);
       return { name, rows: [], fields: [], error: err.message };
     }
   }
@@ -348,12 +529,13 @@
       ['unknownCategory', (n) => `${n} ${plural(n, 'change', 'changes')} in changes.csv ${plural(n, 'uses a category_id that is', 'use category_ids that are')} not in categories.csv`],
       ['badStatus', (n) => `${n} status ${plural(n, 'value is', 'values are')} not yes / no / unclear / blank`],
       ['noCoords', (n) => `${n} ${plural(n, 'point is', 'points are')} missing coordinates in points.csv`],
+      ['badSound', (n) => `${n} ${plural(n, 'row', 'rows')} in sounds.csv ${plural(n, 'has', 'have')} an empty symbol or an audio value that is not an https:// URL`],
       ['wordMismatch', (n) => `${n} Latin ${plural(n, 'word has rows', 'words have rows')} in words.csv that disagree on the gloss, a form, IPA or link (the first row is used)`],
     ];
     const items = [];
     checks.forEach(([key, describe]) => {
       const list = problems[key];
-      if (!list.length) return;
+      if (!list || !list.length) return;
       const text = describe(list.length);
       console.warn(`[data check] ${text}:`, list);
       const first = list.slice(0, 3).join('; ') + (list.length > 3 ? '; …' : '');
@@ -480,17 +662,17 @@
       return;
     }
 
-    panel.append(el('h2', 'panel-name', shown(change.name)));
-    if (change.detail) panel.append(el('p', 'panel-detail', change.detail));
+    panel.append(ipaEl('h2', 'panel-name', shown(change.name)));
+    if (change.detail) panel.append(ipaEl('p', 'panel-detail', change.detail));
 
     const category = state.categories.get(change.categoryId);
     const categoryLabel = category ? category.label : change.categoryId;
     const meta = [['Category', categoryLabel], ['Unit', change.unit], ['Period', change.period]];
     appendFields(panel, 'panel-meta', meta);
     appendFields(panel, 'panel-fields', [
-      ['Description', change.description],
+      ['Description', change.description, true],
       ['Source', change.source],
-      ['Note', change.note],
+      ['Note', change.note, true],
     ]);
   }
 
@@ -546,7 +728,7 @@
       const th = el('th', null, placeLabel(point));
       th.scope = 'row';
       const tdForm = el('td', 'f-form', shown(form));
-      if (form && ipa) tdForm.append(' ', el('span', 'f-ipa', bracketed(ipa)));
+      if (form && ipa) tdForm.append(' ', ipaEl('span', 'f-ipa', bracketed(ipa)));
       const tdLink = el('td', 'f-link');
       if (form && link) tdLink.append(dictLink(link, form));
       tr.append(th, tdForm, tdLink);
@@ -562,9 +744,21 @@
       const change = state.changes.get(id);
       const li = el('li');
       if (change) {
-        const a = el('a', null, shown(change.name));
+        // The name links to sound-change mode. When its IPA is playable, a link can't hold the
+        // sound buttons, so the name is text and a small arrow after it is the link.
+        const name = ipaEl('span', 'wc-name', shown(change.name));
+        const a = el('a');
         a.href = changeHash(change.id);
-        li.append(a);
+        if (name.querySelector('.ipa-sound')) {
+          a.className = 'wc-go';
+          a.textContent = '→';
+          a.title = 'Show this sound change on the map';
+          a.setAttribute('aria-label', `Show ${shown(change.name)} on the map`);
+          li.append(name, ' ', a);
+        } else {
+          a.textContent = shown(change.name);
+          li.append(a);
+        }
         const category = state.categories.get(change.categoryId);
         const meta = [category ? category.label : change.categoryId, change.unit].filter(Boolean).join(' · ');
         if (meta) li.append(el('span', 'wc-meta', meta));
@@ -573,10 +767,10 @@
       }
       const derivation = cell(row, 'derivation');
       const note = cell(row, 'note');
-      if (derivation) li.append(el('div', 'wc-text', derivation));
+      if (derivation) li.append(ipaEl('div', 'wc-text', derivation));
       if (note && !notesShown.has(note)) {
         notesShown.add(note);
-        li.append(el('div', 'wc-text wc-note', note));
+        li.append(ipaEl('div', 'wc-text wc-note', note));
       }
       list.append(li);
     });
@@ -587,7 +781,8 @@
     const present = pairs.filter(([, value]) => value);
     if (!present.length) return;
     const dl = el('dl', className);
-    present.forEach(([term, value]) => dl.append(el('dt', null, term), el('dd', null, value)));
+    // A third item, true, makes the value's IPA playable.
+    present.forEach(([term, value, ipa]) => dl.append(el('dt', null, term), ipa ? ipaEl('dd', null, value) : el('dd', null, value)));
     parent.append(dl);
   }
 
@@ -1039,7 +1234,7 @@
       const { form, ipa, link } = formOf(word.first, point);
       const line = el('p', 'pop-form');
       line.append(el('span', 'w-form', shown(form)));
-      if (form && ipa) line.append(' ', el('span', 'w-ipa', bracketed(ipa)));
+      if (form && ipa) line.append(' ', ipaEl('span', 'w-ipa', bracketed(ipa)));
       root.append(line);
       if (form && link) root.append(dictLink(link, form, 'w-link'));
       return root;
@@ -1079,15 +1274,12 @@
       }
       line.append(el('span', 'w-gloss', gloss ? `‘${gloss}’` : EMPTY), ' → ');
       line.append(el('span', 'w-form', shown(form)));
-      if (ipa) {
-        const bracketed = /^[[/]/.test(ipa) ? ipa : `[${ipa}]`;
-        line.append(' ', el('span', 'w-ipa', bracketed));
-      }
+      if (ipa) line.append(' ', ipaEl('span', 'w-ipa', bracketed(ipa)));
       li.append(line);
 
       if (link) li.append(dictLink(link, form, 'w-link'));
-      if (derivation) li.append(el('div', 'w-deriv', derivation));
-      if (note) li.append(el('div', 'w-note', note));
+      if (derivation) li.append(ipaEl('div', 'w-deriv', derivation));
+      if (note) li.append(ipaEl('div', 'w-note', note));
       list.append(li);
     });
     root.append(list);
@@ -1221,7 +1413,13 @@
       addNotice('Some data files could not be loaded.', failed.map((f) => `${DATA_DIR}${f.name} (${f.error})`));
     }
 
+    // sounds.csv is optional: without it the IPA is plain text and nothing is reported.
+    const sounds = await loadCsv('sounds.csv', { optional: true });
+    const badSounds = buildSounds(sounds);
+    renderSoundCredits();
+
     const problems = buildModel({ points, categories, changes, words });
+    problems.badSound = badSounds;
     renderMenu();
     renderWordMenu();
     initModeSwitch();

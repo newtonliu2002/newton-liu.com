@@ -1795,6 +1795,19 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
     mode's selection.
   - **Count-free:** the code assumes no number of words (47 now, about 100
     planned).
+- **Clickable IPA (Newton's brief, 2026-12-04, phase 1):** `data/sounds.csv`
+  (optional; the sheet's `sounds` tab, its gid still to come: `SOUNDS_GID` in
+  update-data.sh) turns each listed IPA symbol inside `/…/` or `[…]` into a
+  `button.ipa-sound` that plays its `audio` (`ipaText()`, `playAudio()`).
+  Longest match first (affricates and symbol + diacritic stay whole); stress,
+  length, the syllable dot, parentheses, delimiters and unknown symbols stay
+  text. Panels and popups only, never the menus or map labels. A word-panel
+  change name with buttons is text plus a → link (a link can't hold buttons).
+  "Sound credits" (`#sound-credits`) lists the rows; without the file, no
+  buttons and no credits. Tested with a throwaway local fixture (never
+  committed): one sound at a time, restart, Enter/Space, popups, phones, no
+  line shift. Phase 2 (word recordings, `<id>_audio` columns) is later and
+  should reuse `playAudio()`.
 - **Exceptions to this site's conventions, inside this folder only:**
   - Leaflet 1.9.4 (unpkg, SRI-pinned) and PapaParse 5.4.1 (cdnjs), from CDNs,
     as the spec asks.
