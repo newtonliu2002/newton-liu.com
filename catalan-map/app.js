@@ -670,6 +670,27 @@
 
   // ---------------------------------------------------------------- sidebar
 
+  /**
+   * One example under a change in the list (Newton, 2026-12-04): its first word in words.csv,
+   * "LŪNA → lluna", with the forms of the languages that underwent the change (each form once,
+   * in points.csv order). Nothing when the word has no such form.
+   */
+  function exampleOf(change) {
+    const row = (state.words.get(change.id) || [])[0];
+    const latin = cell(row, 'latin');
+    if (!row || !latin) return null;
+    const forms = [];
+    state.points.filter((p) => p.id).forEach((point) => {
+      if (statusKey(cell(change.row, point.id)) !== 'yes') return;
+      const form = cell(row, `${point.id}_form`);
+      if (form && !forms.includes(form)) forms.push(form);
+    });
+    if (!forms.length) return null;
+    const node = el('span', 'item-example');
+    node.append(`${latin} → `, el('em', null, forms.join(' / ')));
+    return node;
+  }
+
   function renderMenu() {
     const form = $('#change-menu');
     form.replaceChildren();
@@ -689,6 +710,8 @@
         const body = el('span', 'item-body');
         body.append(el('span', 'item-name', shown(change.name)));
         if (change.unit) body.append(el('span', 'item-unit', change.unit));
+        const example = exampleOf(change);
+        if (example) body.append(example);
         label.append(input, body);
         fieldset.append(label);
       });

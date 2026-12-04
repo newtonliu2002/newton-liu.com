@@ -1764,6 +1764,9 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
   change" | "By Latin word" (radio inputs).
   - **By sound change** is v1, plus a link on each popup's Latin word that
     opens word mode.
+    Each change in the list carries one example under it (Newton,
+    2026-12-04; `exampleOf()`): its first word in words.csv, "LŪNA →
+    lluna", with the forms of the languages whose status is yes, each once.
   - **By Latin word:**
     - Rows are grouped by the exact trimmed `latin` value, then listed
       A–Z by `fold()`, which ignores case, diacritics and non-letters.
