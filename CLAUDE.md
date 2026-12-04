@@ -1506,7 +1506,10 @@ redone for trips, public (his pick).
   South Florida (his word, 2026-12-04): Richmond – D.C. – Miami – Everglades –
   Miami – Biscayne – Miami – Long Key SP – Miami – Richmond, ONE Miami pin; a
   drive the whole way (his word, I-95 both ways), the Everglades pin at
-  Flamingo (his ask). **Pins:** while a trip
+  Flamingo (his ask). Its road is HAND-BUILT (not route.py, see `_note`):
+  a Miami – Florida City trunk with out-and-back branches to Flamingo,
+  Biscayne and Long Key (his ask, "too messy"); never rerun route.py on it.
+  **Pins:** while a trip
   is lit or chosen, the other trips' pins hide (showPins, `.is-away`; his
   ask 2026-11-20); pointing at a pin leaves them as they are.
   It replaced a first list read from his eBird export (2026-10-22).
