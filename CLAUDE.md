@@ -1768,17 +1768,20 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
     - Rows are grouped by the exact trimmed `latin` value, then listed
       A–Z by `fold()`, which ignores case, diacritics and non-letters.
     - The filter box matches the Latin, the gloss or any form.
-    - **No colours:** markers stay neutral and labels add the form in
-      italics. Newton: colours, if they come, will be computed from
-      words.csv and changes.csv, never from hand-set levels, so don't add
-      columns for them.
-    - **The panel** shows a forms table, then "Sound changes this word
-      illustrates", each change linked to `#change=`.
-    - **Hover list** (Newton, 2026-12-04): pointing at a point or its label
-      (or keyboard focus) opens the label to list the changes that language
-      underwent in this word: the word's rows' changes where changes.csv says
-      yes or unclear (`changesUndergone`). The popup carries the same list for
-      touch screens. It only covers changes the sheet links to the word.
+    - **Colours** (Newton, 2026-12-04): the points take the status in
+      changes.csv of the change the selected word is listed under
+      (`activeChange()` / `state.wordChange`). That change is the first
+      row's by default; for a word with two rows, the panel's two buttons
+      (aria-pressed) switch it. The legend, statuses and "underwent / did
+      not" are the same as in sound-change mode, and word mode adds the
+      sentence "Dark: … Light: it kept the older outcome." No new columns:
+      everything comes from words.csv and changes.csv.
+    - **The panel** starts with the colouring change's category label and
+      name, then the word, the buttons (two-change words only), a forms
+      table, and "Sound changes this word illustrates", each change linked
+      to `#change=`.
+    - The hover list of changes (built earlier 2026-12-04) was removed at
+      his word, once the colours showed the same thing.
   - **Addresses** are `#change=<id>` and `#word=<latin>`, URL-encoded.
     Every selection is a history entry (pushState), so Back works.
     Switching modes keeps the view (`holdView`) and clears the other

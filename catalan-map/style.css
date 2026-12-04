@@ -338,7 +338,7 @@ body {
 
 /* ---------- Legend and caption ---------- */
 
-.legend-word { margin: 0; font-size: 13.5px; color: var(--muted); }
+.legend-word { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); }
 
 .legend {
   margin-top: 18px;
@@ -407,17 +407,6 @@ body {
 .lbl-form { display: block; font-weight: 400; font-style: italic; }
 .lbl-form .lbl-ipa { font-family: var(--ipa); font-style: normal; color: var(--muted); }
 
-/* Word mode, while the point or its label is pointed at: the sound changes that language underwent. */
-.lbl-changes { display: none; margin: 4px 0 1px; padding: 4px 0 0; list-style: none; border-top: 1px solid var(--rule); }
-.leaflet-tooltip.pt-label.is-open { z-index: 1000; background: #fff; box-shadow: 0 2px 8px rgba(29, 38, 51, 0.18); }
-.pt-label.is-open .lbl-changes { display: block; }
-.lbl-changes li { font-weight: 400; line-height: 1.35; }
-.lbl-changes li.is-none,
-.pop-changes li.is-none { font-style: italic; color: var(--muted); }
-
-.pt-popup .pop-subhead { margin: 10px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.pop-changes { margin: 0; padding: 0 0 0 16px; font-size: 13.5px; }
-.pop-changes li.is-none { list-style: none; margin-left: -16px; }
 
 /* ---------- Popup ---------- */
 
@@ -452,6 +441,27 @@ body {
 
 a.w-latin { color: var(--navy); }
 .pop-form { margin: 8px 0 0; font-size: 15px; }
+
+/* Word panel: the change that colours the map, and (for a word under two changes) a button for each. */
+.word-change-head { margin: 0 0 6px; }
+.wch-category { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.wch-name { display: block; font-size: 14px; font-weight: 600; color: var(--navy); }
+
+.word-change-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+
+.wcs-button {
+  padding: 5px 10px;
+  font: 600 13px/1.3 var(--sans);
+  color: var(--muted);
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.wcs-button:hover { background: var(--hover); }
+.wcs-button[aria-pressed="true"] { color: var(--navy); background: var(--navy-tint); border-color: var(--navy); }
+.wcs-button:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
 .pop-form .w-form { font-style: italic; font-weight: 600; }
 .w-gloss { color: var(--muted); }
 .w-form { font-weight: 600; }
@@ -550,4 +560,28 @@ a.w-latin { color: var(--navy); }
   .leaflet-container .leaflet-control-attribution { font-size: 10px; }
 
   .item-body { padding: 9px 10px 9px 11px; }
+}
+
+/* ---------- Sidebar links, and the plain text pages (bibliography.html) ---------- */
+
+.sidebar-links { margin: 14px 0 0; font-size: 13px; }
+.sidebar-links a { color: var(--navy); }
+
+.doc-page { overflow: auto; }
+
+.doc {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 40px 24px 64px;
+}
+
+.doc-back { margin: 0 0 24px; font-size: 13px; }
+.doc-back a { color: var(--navy); text-decoration: none; }
+.doc-back a:hover,
+.doc-back a:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+
+.doc h1 {
+  margin: 0;
+  font: 600 28px/1.2 var(--serif);
+  color: var(--navy);
 }

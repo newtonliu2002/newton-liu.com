@@ -52,6 +52,7 @@
     wordIndex: new Map(),  // trimmed latin -> { latin, first (row), rows }
     wordList: [],          // the same words, in list order
     selectedWord: null,    // the selected word, or null
+    wordChange: null,      // word mode: the change that colours the map (one of the word's changes)
     map: null,
     markers: [],           // { point, marker }
   };
@@ -97,11 +98,28 @@
 
   /** The selected change's status for one point, or null when nothing is selected. */
   function statusFor(point) {
-    if (!state.selected) return null;
-    const raw = cell(state.selected.row, point.id);
+    const change = activeChange();
+    if (!change) return null;
+    const raw = cell(change.row, point.id);
     const key = statusKey(raw);
     if (key !== null) return Object.assign({ key }, STATUS[key]);
     return { key: 'invalid', text: `Unrecognised status “${raw}”`, short: `“${raw}”?`, style: 'none' };
+  }
+
+  /**
+   * The change that colours the map: the selected change in sound-change mode; in word mode,
+   * the change the selected word is listed under (its first row's, or the one picked in the panel).
+   */
+  const activeChange = () => (state.mode === 'word' ? state.wordChange : state.selected);
+
+  /** The known changes a word is listed under, in words.csv row order, each once. */
+  function changesOfWord(word) {
+    const out = [];
+    word.rows.forEach((row) => {
+      const change = state.changes.get(cell(row, 'change_id'));
+      if (change && !out.includes(change)) out.push(change);
+    });
+    return out;
   }
 
   const placeLabel = (point) => `${shown(point.language)} (${shown(point.city)})`;
@@ -455,8 +473,40 @@
       panel.append(el('p', 'prompt', 'Choose a Latin word.'));
       return;
     }
+    // At the top: the change that colours the map, under its category.
+    const active = state.wordChange;
+    if (active) {
+      const category = state.categories.get(active.categoryId);
+      const head = el('div', 'word-change-head');
+      head.append(el('span', 'wch-category', category ? shown(category.label) : shown(active.categoryId)));
+      head.append(el('span', 'wch-name', shown(active.name)));
+      panel.append(head);
+    }
     const gloss = cell(word.first, 'gloss');
     panel.append(el('h2', 'panel-name', `${word.latin} ${gloss ? `‘${gloss}’` : EMPTY}`));
+
+    // A word listed under more than one change: one button per change; the pressed one colours the map.
+    const changes = changesOfWord(word);
+    if (changes.length > 1) {
+      const group = el('div', 'word-change-switch');
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', 'Colour the map by');
+      changes.forEach((change) => {
+        const button = el('button', 'wcs-button', shown(change.name));
+        button.type = 'button';
+        button.setAttribute('aria-pressed', String(change === active));
+        button.addEventListener('click', () => {
+          if (state.wordChange === change) return;
+          state.wordChange = change;
+          renderPanel();
+          refreshMarkers();
+          const again = [...document.querySelectorAll('.wcs-button')].find((b) => b.textContent === button.textContent);
+          if (again) again.focus(); // keep keyboard focus on the button after the panel redraws
+        });
+        group.append(button);
+      });
+      panel.append(group);
+    }
 
     const table = el('table', 'forms-table');
     table.append(el('caption', 'visually-hidden', `Forms of ${word.latin}`));
@@ -585,12 +635,7 @@
           L.DomEvent.stop(event); // keep the map from treating it as a click on empty map
           marker.openPopup();
         });
-        // Word mode: pointing at the label or the point shows the changes that language underwent.
-        label.addEventListener('mouseenter', () => setLabelOpen(marker, true));
-        label.addEventListener('mouseleave', () => setLabelOpen(marker, false));
       }
-      marker.on('mouseover', () => setLabelOpen(marker, true));
-      marker.on('mouseout', () => setLabelOpen(marker, false));
 
       // Keyboard: markers can be tabbed to and opened with Enter or Space.
       const node = marker.getElement();
@@ -603,8 +648,6 @@
             marker.openPopup();
           }
         });
-        node.addEventListener('focus', () => setLabelOpen(marker, true));
-        node.addEventListener('blur', () => setLabelOpen(marker, false));
       }
       state.markers.push({ point, marker });
     });
@@ -928,53 +971,15 @@
     const wrap = el('span', 'lbl');
     // Phones show the language alone; the city stays in the popup and the marker's spoken name.
     wrap.append(el('span', 'lbl-name', NARROW.matches ? shown(point.language) : placeLabel(point)));
-    if (status) wrap.append(el('span', `lbl-status is-${status.key}`, status.short));
     if (state.mode === 'word' && state.selectedWord) {
       // Word mode: the selected word's form in italics, with its IPA if there is one.
       const { form, ipa } = formOf(state.selectedWord.first, point);
       const line = el('span', 'lbl-form', shown(form));
       if (form && ipa) line.append(' ', el('span', 'lbl-ipa', bracketed(ipa)));
       wrap.append(line);
-      // Shown while the point or its label is pointed at or focused (see setLabelOpen).
-      wrap.append(changeList(state.selectedWord, point, 'lbl-changes'));
     }
+    if (status) wrap.append(el('span', `lbl-status is-${status.key}`, status.short));
     return wrap;
-  }
-
-  /**
-   * The sound changes this language underwent in this word: the changes the word's rows in
-   * words.csv illustrate, kept where changes.csv says yes (or unclear) for this language.
-   */
-  function changesUndergone(word, point) {
-    const seen = new Set();
-    const out = [];
-    word.rows.forEach((row) => {
-      const change = state.changes.get(cell(row, 'change_id'));
-      if (!change || seen.has(change.id)) return;
-      seen.add(change.id);
-      const key = statusKey(cell(change.row, point.id));
-      if (key === 'yes' || key === 'unclear') out.push({ change, unclear: key === 'unclear' });
-    });
-    return out;
-  }
-
-  function changeList(word, point, className) {
-    const list = el('ul', className);
-    const found = changesUndergone(word, point);
-    if (!found.length) list.append(el('li', 'is-none', 'None of this word’s listed changes'));
-    found.forEach(({ change, unclear }) => list.append(el('li', null, shown(change.name) + (unclear ? ' (unclear)' : ''))));
-    return list;
-  }
-
-  /** Open or close a label's list of changes, and re-place it at its new size. */
-  function setLabelOpen(marker, open) {
-    const tooltip = marker.getTooltip();
-    const node = tooltip && tooltip.getElement();
-    if (!node) return;
-    const want = open && state.mode === 'word' && !!state.selectedWord;
-    if (node.classList.contains('is-open') === want) return;
-    node.classList.toggle('is-open', want);
-    tooltip.update(); // Leaflet places a tooltip by its current size
   }
 
   function refreshMarkers() {
@@ -984,11 +989,7 @@
       marker.setTooltipContent(labelNode(point, status));
       const node = marker.getElement();
       let spoken = placeLabel(point) + (status ? `: ${status.text}` : '');
-      if (state.mode === 'word' && state.selectedWord) {
-        const undergone = changesUndergone(state.selectedWord, point).map(({ change }) => change.name);
-        spoken += `: ${shown(formOf(state.selectedWord.first, point).form)}; ` +
-          (undergone.length ? `sound changes: ${undergone.join(', ')}` : 'none of this word’s listed changes');
-      }
+      if (state.mode === 'word' && state.selectedWord) spoken += `; ${shown(formOf(state.selectedWord.first, point).form)}`;
       if (node) node.setAttribute('aria-label', spoken);
       if (status && status.key === 'yes') marker.bringToFront();
       if (marker.isPopupOpen()) marker.getPopup().update();
@@ -1003,15 +1004,14 @@
     if (state.mode === 'word') {
       const word = state.selectedWord;
       if (!word) return root; // header only
+      const status = statusFor(point);
+      if (status) root.append(el('p', 'pop-status', `${status.text}: ${shown(state.wordChange.name)}`));
       const { form, ipa, link } = formOf(word.first, point);
       const line = el('p', 'pop-form');
       line.append(el('span', 'w-form', shown(form)));
       if (form && ipa) line.append(' ', el('span', 'w-ipa', bracketed(ipa)));
       root.append(line);
       if (form && link) root.append(dictLink(link, form, 'w-link'));
-      // The same list as on hover, for touch screens that can't point.
-      root.append(el('p', 'pop-subhead', 'Sound changes undergone'));
-      root.append(changeList(word, point, 'pop-changes'));
       return root;
     }
 
@@ -1089,11 +1089,11 @@
       document.querySelectorAll('#change-menu input[name="change"]').forEach((input) => { input.checked = false; });
     } else {
       state.selectedWord = null;
+      state.wordChange = null;
       document.querySelectorAll('#word-menu input[name="word"]').forEach((input) => { input.checked = false; });
     }
     $('#change-menu').hidden = mode === 'word';
     $('#word-menu').hidden = mode !== 'word';
-    $('.legend-status').hidden = mode === 'word';
     $('.legend-word').hidden = mode !== 'word';
     $('#change-panel').setAttribute('aria-label', mode === 'word' ? 'Selected Latin word' : 'Selected sound change');
     renderPanel();
@@ -1123,6 +1123,7 @@
     if (state.mode !== 'word') setMode('word');
     const word = state.wordIndex.get(latin) || null;
     state.selectedWord = word;
+    state.wordChange = word ? changesOfWord(word)[0] || null : null; // its first row's change colours the map
     document.querySelectorAll('#word-menu input[name="word"]').forEach((input) => {
       input.checked = !!word && input.value === word.latin;
     });
