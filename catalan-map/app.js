@@ -1335,7 +1335,9 @@
       if (form && ipa) line.append(' ', el('span', 'lbl-ipa', bracketed(ipa)));
       wrap.append(line);
     }
-    if (status) wrap.append(el('span', `lbl-status is-${status.key}`, status.short));
+    // Word mode leaves the status to the colours (Newton, 2026-12-04); the marker's spoken
+    // name still says it.
+    if (status && state.mode !== 'word') wrap.append(el('span', `lbl-status is-${status.key}`, status.short));
     return wrap;
   }
 
@@ -1367,12 +1369,19 @@
       const word = state.selectedWord;
       if (!word) return root; // header only
       const status = statusFor(point);
-      if (status) root.append(el('p', 'pop-status', `${status.text}: ${shown(state.wordChange.name)}`));
       const { form, ipa, link } = formOf(word.first, point);
       const line = el('p', 'pop-form');
       line.append(el('span', 'w-form', shown(form)));
       if (form && ipa) line.append(' ', ipaEl('span', 'w-ipa', bracketed(ipa)));
       root.append(line);
+      // Right under the word: the sound change it illustrates (Newton, 2026-12-04). The status
+      // is left to the colours on screen and read out to screen readers.
+      if (state.wordChange) {
+        const changeLine = el('p', 'pop-change');
+        if (status) changeLine.append(el('span', 'visually-hidden', `${status.text}: `));
+        changeLine.append(ipaText(shown(state.wordChange.name)));
+        root.append(changeLine);
+      }
       if (form && link) root.append(dictLink(link, form, 'w-link'));
       const steps = stepsFor(word.latin, point.id);
       if (steps.length) root.append(stepsList(steps, word.latin, { compact: true }));

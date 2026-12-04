@@ -1789,6 +1789,11 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
       to `#change=`.
     - The hover list of changes (built earlier 2026-12-04) was removed at
       his word, once the colours showed the same thing.
+    - **No status words in word mode** (Newton, 2026-12-04): the labels show
+      the language and the form [IPA] only, no "underwent / did not"; the
+      popup shows the form [IPA] with the change's name right under it, no
+      "Underwent this change". The colours carry the status; the marker's
+      spoken name and a visually hidden line in the popup still say it.
   - **Addresses** are `#change=<id>` and `#word=<latin>`, URL-encoded.
     Every selection is a history entry (pushState), so Back works.
     Switching modes keeps the view (`holdView`) and clears the other
