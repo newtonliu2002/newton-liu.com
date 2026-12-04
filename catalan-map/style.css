@@ -407,6 +407,18 @@ body {
 .lbl-form { display: block; font-weight: 400; font-style: italic; }
 .lbl-form .lbl-ipa { font-family: var(--ipa); font-style: normal; color: var(--muted); }
 
+/* Word mode, while the point or its label is pointed at: the sound changes that language underwent. */
+.lbl-changes { display: none; margin: 4px 0 1px; padding: 4px 0 0; list-style: none; border-top: 1px solid var(--rule); }
+.leaflet-tooltip.pt-label.is-open { z-index: 1000; background: #fff; box-shadow: 0 2px 8px rgba(29, 38, 51, 0.18); }
+.pt-label.is-open .lbl-changes { display: block; }
+.lbl-changes li { font-weight: 400; line-height: 1.35; }
+.lbl-changes li.is-none,
+.pop-changes li.is-none { font-style: italic; color: var(--muted); }
+
+.pt-popup .pop-subhead { margin: 10px 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.pop-changes { margin: 0; padding: 0 0 0 16px; font-size: 13.5px; }
+.pop-changes li.is-none { list-style: none; margin-left: -16px; }
+
 /* ---------- Popup ---------- */
 
 .pt-popup .leaflet-popup-content-wrapper { border-radius: 8px; }

@@ -1774,6 +1774,11 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
       columns for them.
     - **The panel** shows a forms table, then "Sound changes this word
       illustrates", each change linked to `#change=`.
+    - **Hover list** (Newton, 2026-12-04): pointing at a point or its label
+      (or keyboard focus) opens the label to list the changes that language
+      underwent in this word: the word's rows' changes where changes.csv says
+      yes or unclear (`changesUndergone`). The popup carries the same list for
+      touch screens. It only covers changes the sheet links to the word.
   - **Addresses** are `#change=<id>` and `#word=<latin>`, URL-encoded.
     Every selection is a history entry (pushState), so Back works.
     Switching modes keeps the view (`holdView`) and clears the other

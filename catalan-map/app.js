@@ -585,7 +585,12 @@
           L.DomEvent.stop(event); // keep the map from treating it as a click on empty map
           marker.openPopup();
         });
+        // Word mode: pointing at the label or the point shows the changes that language underwent.
+        label.addEventListener('mouseenter', () => setLabelOpen(marker, true));
+        label.addEventListener('mouseleave', () => setLabelOpen(marker, false));
       }
+      marker.on('mouseover', () => setLabelOpen(marker, true));
+      marker.on('mouseout', () => setLabelOpen(marker, false));
 
       // Keyboard: markers can be tabbed to and opened with Enter or Space.
       const node = marker.getElement();
@@ -598,6 +603,8 @@
             marker.openPopup();
           }
         });
+        node.addEventListener('focus', () => setLabelOpen(marker, true));
+        node.addEventListener('blur', () => setLabelOpen(marker, false));
       }
       state.markers.push({ point, marker });
     });
@@ -928,8 +935,46 @@
       const line = el('span', 'lbl-form', shown(form));
       if (form && ipa) line.append(' ', el('span', 'lbl-ipa', bracketed(ipa)));
       wrap.append(line);
+      // Shown while the point or its label is pointed at or focused (see setLabelOpen).
+      wrap.append(changeList(state.selectedWord, point, 'lbl-changes'));
     }
     return wrap;
+  }
+
+  /**
+   * The sound changes this language underwent in this word: the changes the word's rows in
+   * words.csv illustrate, kept where changes.csv says yes (or unclear) for this language.
+   */
+  function changesUndergone(word, point) {
+    const seen = new Set();
+    const out = [];
+    word.rows.forEach((row) => {
+      const change = state.changes.get(cell(row, 'change_id'));
+      if (!change || seen.has(change.id)) return;
+      seen.add(change.id);
+      const key = statusKey(cell(change.row, point.id));
+      if (key === 'yes' || key === 'unclear') out.push({ change, unclear: key === 'unclear' });
+    });
+    return out;
+  }
+
+  function changeList(word, point, className) {
+    const list = el('ul', className);
+    const found = changesUndergone(word, point);
+    if (!found.length) list.append(el('li', 'is-none', 'None of this word’s listed changes'));
+    found.forEach(({ change, unclear }) => list.append(el('li', null, shown(change.name) + (unclear ? ' (unclear)' : ''))));
+    return list;
+  }
+
+  /** Open or close a label's list of changes, and re-place it at its new size. */
+  function setLabelOpen(marker, open) {
+    const tooltip = marker.getTooltip();
+    const node = tooltip && tooltip.getElement();
+    if (!node) return;
+    const want = open && state.mode === 'word' && !!state.selectedWord;
+    if (node.classList.contains('is-open') === want) return;
+    node.classList.toggle('is-open', want);
+    tooltip.update(); // Leaflet places a tooltip by its current size
   }
 
   function refreshMarkers() {
@@ -939,7 +984,11 @@
       marker.setTooltipContent(labelNode(point, status));
       const node = marker.getElement();
       let spoken = placeLabel(point) + (status ? `: ${status.text}` : '');
-      if (state.mode === 'word' && state.selectedWord) spoken += `: ${shown(formOf(state.selectedWord.first, point).form)}`;
+      if (state.mode === 'word' && state.selectedWord) {
+        const undergone = changesUndergone(state.selectedWord, point).map(({ change }) => change.name);
+        spoken += `: ${shown(formOf(state.selectedWord.first, point).form)}; ` +
+          (undergone.length ? `sound changes: ${undergone.join(', ')}` : 'none of this word’s listed changes');
+      }
       if (node) node.setAttribute('aria-label', spoken);
       if (status && status.key === 'yes') marker.bringToFront();
       if (marker.isPopupOpen()) marker.getPopup().update();
@@ -960,6 +1009,9 @@
       if (form && ipa) line.append(' ', el('span', 'w-ipa', bracketed(ipa)));
       root.append(line);
       if (form && link) root.append(dictLink(link, form, 'w-link'));
+      // The same list as on hover, for touch screens that can't point.
+      root.append(el('p', 'pop-subhead', 'Sound changes undergone'));
+      root.append(changeList(word, point, 'pop-changes'));
       return root;
     }
 

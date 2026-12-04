@@ -3,7 +3,7 @@
 A static interactive map. Five points stand for five Romance languages. A switch under the title picks one of two modes:
 
 - **By sound change.** Pick a change from the menu, and each point is coloured by whether that language underwent it. Click a point (or its label) to see example words with dictionary links. Each word's Latin form links to word mode.
-- **By Latin word.** Pick a Latin word from the list (alphabetical, with a filter box that matches the Latin, the meaning or any form). Each point's label shows that language's form. The panel shows a table of the forms and the sound changes the word illustrates, each linking back to sound-change mode. The points are not coloured in this mode.
+- **By Latin word.** Pick a Latin word from the list (alphabetical, with a filter box that matches the Latin, the meaning or any form). Each point's label shows that language's form; pointing at a point or its label (or tapping it for its popup) lists the sound changes that language underwent in this word: the word's changes in words.csv where changes.csv says yes (or unclear) for that language. The panel shows a table of the forms and the sound changes the word illustrates, each linking back to sound-change mode. The points are not coloured in this mode.
 
 **All linguistic content lives in the CSV files in `data/`, exported from the Google Sheet "Catalan Word Changes".** The code holds none and assumes no number of words, changes or varieties.
 
