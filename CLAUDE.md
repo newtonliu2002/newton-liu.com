@@ -1497,7 +1497,11 @@ redone for trips, public (his pick).
   Nov 6–8 Richmond – D.C. – Richmond, the Oct 23 trip ends Oct 25 (not 24), and Oct 30–31 Richmond –
   Charlottesville – Tysons Corner – D.C. – Richmond. The separate Oct 18
   New York City · D.C. entry was dropped (2026-11-20, his word): it is the
-  last day of the Québec trip, whose road already runs NYC – D.C. **Pins:** while a trip
+  last day of the Québec trip, whose road already runs NYC – D.C. Nov 20–30
+  South Florida (his word, 2026-12-04): Richmond – D.C. – Miami – Everglades –
+  Miami – Biscayne – Miami – Long Key SP – Miami – Richmond, ONE Miami pin; only
+  the Florida roads are drawn (how he got to Miami wasn't said, so no
+  D.C.–Miami line). **Pins:** while a trip
   is lit or chosen, the other trips' pins hide (showPins, `.is-away`; his
   ask 2026-11-20); pointing at a pin leaves them as they are.
   It replaced a first list read from his eBird export (2026-10-22).

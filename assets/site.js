@@ -267,7 +267,8 @@
       "Yunnan": "云南", "Yellowstone & North Dakota": "黄石 & 北达科他", "Morocco": "摩洛哥",
       "Guangxi": "广西", "Arizona": "亚利桑那",
       // the travel log's trips (each part of a longer name is looked up alone)
-      "Washington, D.C.": "华盛顿", "New York City": "纽约", "Virginia Capital Trail": "弗吉尼亚Capital步道"
+      "Washington, D.C.": "华盛顿", "New York City": "纽约", "Virginia Capital Trail": "弗吉尼亚Capital步道",
+      "Miami": "迈阿密", "Florida Keys": "佛罗里达群岛"
     },
     regions: { "North America": "北美洲", "South America": "南美洲", "Asia": "亚洲", "Africa": "非洲" },
     // A whole line first ("Sabah, Borneo" reads the other way round in
@@ -289,7 +290,8 @@
       "Drive: Richmond – Staunton – Shenandoah – Charlottesville – Tysons Corner – Richmond": "自驾：里士满 – Staunton – Shenandoah – Charlottesville – Tysons Corner – 里士满",
       "Drive: Richmond – Washington, D.C. – Wellesley – Halifax – Peggy's Cove – Lunenburg – Baccaro Point – Cape Sable Island – Acadia – Richmond": "自驾：里士满 – 华盛顿 – Wellesley – 哈利法克斯 – Peggy's Cove – Lunenburg – Baccaro角 – Cape Sable岛 – Acadia – 里士满",
       "Drive: Richmond – Charlottesville – Tysons Corner – Washington, D.C. – Richmond": "自驾：里士满 – Charlottesville – Tysons Corner – 华盛顿 – 里士满",
-      "Nova Scotia": "新斯科舍"
+      "Nova Scotia": "新斯科舍",
+      "Richmond – Washington, D.C. – Miami – Everglades – Miami – Biscayne – Miami – Long Key – Miami – Richmond": "里士满 – 华盛顿 – 迈阿密 – Everglades – 迈阿密 – Biscayne – 迈阿密 – Long Key – 迈阿密 – 里士满"
     },
     pins: {
       // Major cities, fully Chinese, and Fairbanks and Juneau (Newton,
@@ -301,6 +303,7 @@
       "Washington, D.C.": "华盛顿", "Richmond": "里士满", "New York City": "纽约", "Boston": "波士顿",
       "Philadelphia": "费城", "Los Angeles": "洛杉矶", "Irvine": "尔湾", "Catalina Island": "Catalina岛", "Pasadena": "帕萨迪纳",
       "Halifax": "哈利法克斯", "Cape Sable Island": "Cape Sable岛", "Baccaro Point": "Baccaro角",
+      "Miami": "迈阿密", "Biscayne National Park": "Biscayne国家公园", "Long Key State Park": "Long Key州立公园",
       "Shenandoah National Park": "Shenandoah国家公园",
       // The best known, fully Chinese (Newton, 2026-10-19)
       "Yellowstone National Park": "黄石国家公园", "Yosemite National Park": "优胜美地国家公园",
