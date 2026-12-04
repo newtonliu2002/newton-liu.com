@@ -585,3 +585,18 @@ a.w-latin { color: var(--navy); }
   font: 600 28px/1.2 var(--serif);
   color: var(--navy);
 }
+
+/* Word mode: the category filter under the text filter. */
+.word-category { display: block; margin: 0 0 10px; }
+
+.word-category select {
+  width: 100%;
+  padding: 7px 10px;
+  font: 14px/1.3 var(--sans);
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+
+.word-category select:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }

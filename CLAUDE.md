@@ -1768,6 +1768,13 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
     - Rows are grouped by the exact trimmed `latin` value, then listed
       A–Z by `fold()`, which ignores case, diacritics and non-letters.
     - The filter box matches the Latin, the gloss or any form.
+    - **Category menu** (Newton, 2026-12-04) under it: the categories of
+      categories.csv in order, each with its count of words (a word under
+      two changes counts in both; a category with none is left out). It
+      combines with the filter box. While it shows one category, a word's
+      change in that category colours the map (`state.wordCategory`),
+      the open word included. His sixth option, "none innovated", matched
+      no word and is left out for now.
     - **Colours** (Newton, 2026-12-04): the points take the status in
       changes.csv of the change the selected word is listed under
       (`activeChange()` / `state.wordChange`). That change is the first

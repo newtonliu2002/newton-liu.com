@@ -53,6 +53,7 @@
     wordList: [],          // the same words, in list order
     selectedWord: null,    // the selected word, or null
     wordChange: null,      // word mode: the change that colours the map (one of the word's changes)
+    wordCategory: null,    // word mode: the category the list is filtered to, or null for all
     map: null,
     markers: [],           // { point, marker }
   };
@@ -423,16 +424,45 @@
     none.hidden = true;
     list.append(none);
 
+    // Category filter: each word belongs to the categories of the changes it is listed under
+    // (a word under two changes can be in two). The options come from categories.csv, in order.
+    state.wordList.forEach((word) => {
+      word.categoryIds = new Set(changesOfWord(word).map((change) => change.categoryId));
+    });
+    const select = $('#word-category');
+    const option = (value, text) => { const o = el('option', null, text); o.value = value; return o; };
+    select.replaceChildren(option('', `All categories (${state.wordList.length})`));
+    const groups = [...state.categories.values()];
+    groups.forEach((category) => {
+      const count = state.wordList.filter((word) => word.categoryIds.has(category.id)).length;
+      if (count) select.append(option(category.id, `${shown(category.label)} (${count})`));
+    });
+
     const filter = $('#word-filter');
-    filter.addEventListener('input', () => {
+    const applyFilters = () => {
       const needle = fold(filter.value);
+      const category = select.value;
+      state.wordCategory = category || null;
       let shownCount = 0;
       state.wordList.forEach((word) => {
-        const match = !needle || word.haystack.some((text) => text.includes(needle));
+        const match = (!needle || word.haystack.some((text) => text.includes(needle))) &&
+          (!category || word.categoryIds.has(category));
         word.item.hidden = !match;
         if (match) shownCount++;
       });
       none.hidden = shownCount > 0;
+    };
+    filter.addEventListener('input', applyFilters);
+    select.addEventListener('change', () => {
+      applyFilters();
+      // The open word, if it is listed under the chosen category, recolours by that change.
+      const word = state.selectedWord;
+      const match = word && changesOfWord(word).find((change) => change.categoryId === state.wordCategory);
+      if (match && match !== state.wordChange) {
+        state.wordChange = match;
+        renderPanel();
+        refreshMarkers();
+      }
     });
     form.addEventListener('change', (event) => {
       if (event.target.name === 'word') selectWord(event.target.value);
@@ -1123,7 +1153,9 @@
     if (state.mode !== 'word') setMode('word');
     const word = state.wordIndex.get(latin) || null;
     state.selectedWord = word;
-    state.wordChange = word ? changesOfWord(word)[0] || null : null; // its first row's change colours the map
+    // Its first row's change colours the map, or, while the list shows one category, its change in that category.
+    const changes = word ? changesOfWord(word) : [];
+    state.wordChange = changes.find((change) => change.categoryId === state.wordCategory) || changes[0] || null;
     document.querySelectorAll('#word-menu input[name="word"]').forEach((input) => {
       input.checked = !!word && input.value === word.latin;
     });
