@@ -183,6 +183,20 @@ body {
 #change-menu,
 #word-menu { margin: 20px 0 0; }
 
+/* The two lists scroll in a short box of their own, so the selected change's or word's details
+   below them are in view without scrolling past the whole list. */
+#change-menu,
+#word-list {
+  max-height: min(34vh, 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 4px 2px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+#change-menu:focus-within,
+#word-list:focus-within { border-color: var(--grey); }
+
 /* ---------- Word list ---------- */
 
 .word-filter { display: block; margin: 0 0 10px; }
@@ -555,6 +569,9 @@ a.w-latin { color: var(--navy); }
 
   #sidebar-body { padding: 16px 18px calc(24px + env(safe-area-inset-bottom)); }
 
+  #change-menu,
+  #word-list { max-height: 24vh; max-height: 24dvh; }
+
   .masthead h1 { font-size: 20px; }
 
   .leaflet-container .leaflet-control-attribution { font-size: 10px; }
@@ -642,3 +659,44 @@ a.w-latin { color: var(--navy); }
 .sound-credits .sc-symbol { font-family: var(--ipa); color: var(--ink); }
 .sound-credits a { color: var(--navy); }
 .wc-name { font-weight: 600; color: var(--navy); }
+
+/* ---------- Derivation steps (data/derivation_steps.csv) ---------- */
+
+.forms-table tr.has-steps th,
+.forms-table tr.has-steps td { border-bottom: 0; }
+.forms-table .f-steps { padding: 0 0 6px; font-style: normal; }
+
+.steps-box summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--navy);
+}
+.steps-box summary:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
+.steps-box[open] summary { margin-bottom: 4px; }
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.steps .step { margin: 0 0 5px; padding: 2px 6px; border-left: 3px solid transparent; border-radius: 4px; }
+.steps .step:last-child { margin-bottom: 0; }
+.steps .step.is-hit { background: var(--navy-tint); border-left-color: var(--navy); }
+.st-line { overflow-wrap: anywhere; }
+.st-n { font-weight: 600; color: var(--navy); }
+.st-ipa { font-family: var(--ipa); }
+.st-latin { font-variant: normal; letter-spacing: 0.02em; }
+.st-spelled { font-style: italic; }
+.st-rule { color: var(--ink); }
+a.st-rule { color: var(--navy); }
+.st-period { color: var(--muted); }
+.st-source { font-style: italic; color: var(--muted); }
+.st-note { margin-top: 1px; font-size: 12px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* In a popup: smaller, under the form. */
+.pt-popup .steps.is-compact { margin: 6px 0 0; font-size: 12.5px; }
+.pt-popup .steps.is-compact .step { padding: 1px 5px; margin-bottom: 3px; }
+.pt-popup .steps-box { margin-top: 4px; }
+.pt-popup .steps-box summary { font-size: 12px; }

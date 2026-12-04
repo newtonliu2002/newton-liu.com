@@ -1808,6 +1808,22 @@ for his linguistics paper. It was built in ~/Downloads/catalan-map-starter;
   committed): one sound at a time, restart, Enter/Space, popups, phones, no
   line shift. Phase 2 (word recordings, `<id>_audio` columns) is later and
   should reuse `playAudio()`.
+- **Derivation steps (brief 2026-12-04):** optional `data/derivation_steps.csv`
+  (the sheet's `derivation_steps` tab, gid still to come:
+  `DERIVATION_STEPS_GID` in update-data.sh), one row per step, keyed by the
+  exact `latin` and a point id (`buildSteps()`, `stepsList()`). Word mode: a
+  "How it got here (n steps)" disclosure under that language's row of the
+  forms table, and the list in its popup; sound-change mode: a "steps (n)"
+  toggle per example word in a popup, the selected change's steps
+  highlighted. Five data checks join the notice. Tested with the brief's
+  FARĪNA rows as a throwaway fixture, never committed.
+- **The lists scroll in their own boxes** (`#change-menu`, `#word-list`:
+  `min(34vh, 320px)`, 24dvh on phones), so the details below are in view at
+  1440×900 and on an iPhone 13. An address with `#word=`/`#change=` scrolls
+  its item into view in the box (`revealSelected()`), and a selection whose
+  details start below the sidebar's visible part (phones) scrolls the
+  sidebar to them (`revealPanel()`). A reload of the same address keeps the
+  browser's restored scroll instead.
 - **Exceptions to this site's conventions, inside this folder only:**
   - Leaflet 1.9.4 (unpkg, SRI-pinned) and PapaParse 5.4.1 (cdnjs), from CDNs,
     as the spec asks.

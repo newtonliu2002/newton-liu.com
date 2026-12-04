@@ -111,6 +111,16 @@ Every IPA symbol written between slashes or square brackets (`/ʒ/`, `[ˈbakə]`
 - **Check:** the data notice warns about a row with an empty `symbol` or an `audio` that isn't `https://`.
 - Without `sounds.csv` the map is exactly as before: IPA is plain text and there is no credits section.
 
+## Step-by-step derivations (data/derivation_steps.csv, optional)
+
+The sheet's `derivation_steps` tab (put its gid in `DERIVATION_STEPS_GID` in `update-data.sh` once it exists): one row per step from Latin to one language's form. Columns `latin` (exactly as in `words.csv`), `lang` (a point id), `step` (1, 2, 3 … in order), `from`, `to`, `rule`, and the optional `change_id` (one of the map's changes), `period`, `source`, `note`.
+
+- **Word mode:** in the forms table, a language with steps gets "How it got here (n steps)", which opens the list: "2. [haˈrina] → [aˈrina] · [h] > Ø · 16th c. · *Penny 2002: 94*", with the note below. A rule with a `change_id` links to that change. The language's popup shows the same list, smaller.
+- **Sound-change mode:** in a popup, each example word with steps for that language gets a "steps (n)" toggle; the steps whose `change_id` is the selected change are highlighted.
+- **Forms:** a form that is all `[…]` or `/…/` is IPA (and plays where `sounds.csv` knows its symbols); the Latin word as Latin; anything else a spelled form in italics.
+- A word and language with no rows shows nothing; without the file the map is as before.
+- **Checks** (the yellow notice, details in the console): a `latin` not in `words.csv`, a `lang` that isn't a point id, an unknown `change_id`, a step number missing, not a number or repeated, and a step whose `to` isn't the next step's `from` (shown anyway).
+
 ## Data checks
 
 On load, the page checks the CSVs. If something is wrong, it shows a yellow notice in the sidebar and logs the full list in the browser console (View ▸ Developer ▸ JavaScript Console). It checks for:

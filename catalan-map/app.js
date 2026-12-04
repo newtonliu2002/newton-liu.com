@@ -56,6 +56,7 @@
     wordCategory: null,    // word mode: the category the list is filtered to, or null for all
     sounds: new Map(),     // IPA symbol (NFC) -> { symbol, name, audio, credit, filePage }, from sounds.csv
     soundKeys: [],         // the symbols that can be matched, longest first
+    steps: new Map(),      // latin + point id -> derivation steps in order, from derivation_steps.csv
     map: null,
     markers: [],           // { point, marker }
   };
@@ -348,6 +349,121 @@
     box.hidden = !state.sounds.size;
   }
 
+  // ---------------------------------------------------------------- derivation steps
+  //
+  // data/derivation_steps.csv (optional): one row per step from Latin to a language's form,
+  // keyed by the exact latin value of words.csv and a point id. A word and language with no
+  // rows shows no steps at all.
+
+  const stepKey = (latin, lang) => `${latin}\u0000${lang}`;
+
+  /** derivation_steps.csv -> state.steps; returns its data-check problems. */
+  function buildSteps(file) {
+    const problems = { stepLatin: [], stepLang: [], stepChange: [], stepNumber: [], stepChain: [] };
+    const pointIds = new Set(state.points.map((p) => p.id).filter(Boolean));
+    file.rows.forEach((row, i) => {
+      const latin = cell(row, 'latin');
+      const lang = cell(row, 'lang');
+      const where = `derivation_steps.csv row ${i + 2}`;
+      if (!state.wordIndex.has(latin)) problems.stepLatin.push(`${where}: "${latin}"`);
+      if (!pointIds.has(lang)) problems.stepLang.push(`${where}: "${lang}"`);
+      const changeId = cell(row, 'change_id');
+      if (changeId && !state.changes.has(changeId)) problems.stepChange.push(`${where}: "${changeId}"`);
+      const rawStep = cell(row, 'step');
+      const n = rawStep === '' ? NaN : Number(rawStep);
+      if (!Number.isFinite(n)) problems.stepNumber.push(`${where} (${latin}, ${lang}): step "${rawStep}" is not a number`);
+      const step = {
+        n: Number.isFinite(n) ? n : null,
+        index: i,
+        from: cell(row, 'from'),
+        to: cell(row, 'to'),
+        rule: cell(row, 'rule'),
+        change: changeId ? state.changes.get(changeId) || null : null,
+        period: cell(row, 'period'),
+        source: cell(row, 'source'),
+        note: cell(row, 'note'),
+      };
+      const key = stepKey(latin, lang);
+      if (!state.steps.has(key)) state.steps.set(key, []);
+      state.steps.get(key).push(step);
+    });
+    state.steps.forEach((steps, key) => {
+      const [latin, lang] = key.split('\u0000');
+      // Chronological by step number; a step without one goes last, in file order.
+      steps.sort((a, b) => ((a.n == null ? Infinity : a.n) - (b.n == null ? Infinity : b.n)) || (a.index - b.index));
+      steps.forEach((step, i) => {
+        if (i && step.n != null && step.n === steps[i - 1].n) {
+          problems.stepNumber.push(`${latin}, ${lang}: step ${step.n} appears more than once`);
+        }
+        const next = steps[i + 1];
+        if (next && step.to !== next.from) {
+          problems.stepChain.push(`${latin}, ${lang}: step ${shown(String(step.n ?? '?'))} ends “${step.to}”, the next starts “${next.from}”`);
+        }
+      });
+    });
+    return problems;
+  }
+
+  const stepsFor = (latin, lang) => state.steps.get(stepKey(latin, lang)) || [];
+
+  const stepsLabel = (n) => `${n} ${plural(n, 'step', 'steps')}`;
+
+  /**
+   * One form in a step: IPA when the whole of it is /…/ or […] (playable when sounds.csv knows
+   * its symbols), the Latin word as Latin, anything else a spelled form in italics.
+   */
+  function stepForm(text, latin) {
+    if (!text) return el('span', 'st-form', EMPTY);
+    if (/^(\/[^/]*\/|\[[^\]]*\])$/u.test(text)) return ipaEl('span', 'st-form st-ipa', text);
+    if (text === latin) return el('span', 'st-form st-latin', text);
+    return ipaEl('em', 'st-form st-spelled', text);
+  }
+
+  /**
+   * An ordered list of steps: "2. [haˈrina] → [aˈrina] · [h] > Ø · 16th c. · Penny 2002: 94",
+   * its note below. A rule tied to one of the map's changes links to it; steps of `highlight`
+   * (a change) are marked.
+   */
+  function stepsList(steps, latin, options) {
+    const opts = options || {};
+    const list = el('ol', 'steps' + (opts.compact ? ' is-compact' : ''));
+    steps.forEach((step) => {
+      const li = el('li', 'step');
+      const hit = !!(opts.highlight && step.change === opts.highlight);
+      if (hit) li.classList.add('is-hit');
+      const line = el('div', 'st-line');
+      line.append(el('span', 'st-n', `${step.n == null ? '?' : step.n}.`), ' ');
+      line.append(stepForm(step.from, latin), ' → ', stepForm(step.to, latin));
+      if (step.rule || step.change) {
+        line.append(' · ');
+        if (step.change) {
+          // A link can't hold sound buttons, so a linked rule is plain text.
+          const a = el('a', 'st-rule', step.rule || shown(step.change.name));
+          a.href = changeHash(step.change.id);
+          a.title = `Show ${shown(step.change.name)} on the map`;
+          line.append(a);
+        } else {
+          line.append(ipaEl('span', 'st-rule', step.rule));
+        }
+      }
+      if (hit) line.append(' ', el('span', 'visually-hidden', '(the selected change)'));
+      if (step.period) line.append(' · ', el('span', 'st-period', step.period));
+      if (step.source) line.append(' · ', el('cite', 'st-source', step.source));
+      li.append(line);
+      if (step.note) li.append(ipaEl('div', 'st-note', step.note));
+      list.append(li);
+    });
+    return list;
+  }
+
+  /** A closed <details> holding the steps, for the forms table and the popups. */
+  function stepsDisclosure(steps, latin, summaryText, options) {
+    const details = el('details', 'steps-box' + (options && options.compact ? ' is-compact' : ''));
+    details.append(el('summary', null, summaryText));
+    details.append(stepsList(steps, latin, options));
+    return details;
+  }
+
   // ---------------------------------------------------------------- notices
 
   function addNotice(title, items) {
@@ -530,6 +646,11 @@
       ['badStatus', (n) => `${n} status ${plural(n, 'value is', 'values are')} not yes / no / unclear / blank`],
       ['noCoords', (n) => `${n} ${plural(n, 'point is', 'points are')} missing coordinates in points.csv`],
       ['badSound', (n) => `${n} ${plural(n, 'row', 'rows')} in sounds.csv ${plural(n, 'has', 'have')} an empty symbol or an audio value that is not an https:// URL`],
+      ['stepLatin', (n) => `${n} ${plural(n, 'row', 'rows')} in derivation_steps.csv ${plural(n, 'has a latin value', 'have latin values')} not in words.csv`],
+      ['stepLang', (n) => `${n} ${plural(n, 'row', 'rows')} in derivation_steps.csv ${plural(n, 'has a lang that is', 'have langs that are')} not a point id in points.csv`],
+      ['stepChange', (n) => `${n} ${plural(n, 'row', 'rows')} in derivation_steps.csv ${plural(n, 'uses a change_id that is', 'use change_ids that are')} not in changes.csv`],
+      ['stepNumber', (n) => `${n} ${plural(n, 'step is', 'steps are')} missing a number, not a number, or repeated in derivation_steps.csv`],
+      ['stepChain', (n) => `${n} ${plural(n, 'place', 'places')} in derivation_steps.csv where a step's “to” is not the next step's “from” (shown anyway)`],
       ['wordMismatch', (n) => `${n} Latin ${plural(n, 'word has rows', 'words have rows')} in words.csv that disagree on the gloss, a form, IPA or link (the first row is used)`],
     ];
     const items = [];
@@ -574,7 +695,7 @@
       form.append(fieldset);
     });
     form.addEventListener('change', (event) => {
-      if (event.target.name === 'change') select(event.target.value);
+      if (event.target.name === 'change') { select(event.target.value); revealPanel(); }
     });
     form.addEventListener('submit', (event) => event.preventDefault());
   }
@@ -647,7 +768,7 @@
       }
     });
     form.addEventListener('change', (event) => {
-      if (event.target.name === 'word') selectWord(event.target.value);
+      if (event.target.name === 'word') { selectWord(event.target.value); revealPanel(); }
     });
     form.addEventListener('submit', (event) => event.preventDefault());
   }
@@ -733,6 +854,17 @@
       if (form && link) tdLink.append(dictLink(link, form));
       tr.append(th, tdForm, tdLink);
       table.append(tr);
+      // "How it got here": the language's steps from Latin, when derivation_steps.csv has any.
+      const steps = stepsFor(word.latin, point.id);
+      if (steps.length) {
+        tr.classList.add('has-steps');
+        const stepsRow = el('tr', 'f-steps-row');
+        const td = el('td', 'f-steps');
+        td.colSpan = 3;
+        td.append(stepsDisclosure(steps, word.latin, `How it got here (${stepsLabel(steps.length)})`));
+        stepsRow.append(td);
+        table.append(stepsRow);
+      }
     });
     panel.append(table);
 
@@ -1222,6 +1354,11 @@
     relayout(); // label sizes change with the status line
   }
 
+  const markerOf = (point) => {
+    const found = state.markers.find((m) => m.point === point);
+    return found ? found.marker : null;
+  };
+
   function popupNode(point) {
     const root = el('div', 'pop');
     root.append(el('h3', 'pop-title', placeLabel(point)));
@@ -1237,6 +1374,8 @@
       if (form && ipa) line.append(' ', ipaEl('span', 'w-ipa', bracketed(ipa)));
       root.append(line);
       if (form && link) root.append(dictLink(link, form, 'w-link'));
+      const steps = stepsFor(word.latin, point.id);
+      if (steps.length) root.append(stepsList(steps, word.latin, { compact: true }));
       return root;
     }
 
@@ -1280,6 +1419,13 @@
       if (link) li.append(dictLink(link, form, 'w-link'));
       if (derivation) li.append(ipaEl('div', 'w-deriv', derivation));
       if (note) li.append(ipaEl('div', 'w-note', note));
+      // "steps": this language's path from Latin, the selected change's own step(s) marked.
+      const steps = latin ? stepsFor(latin, point.id) : [];
+      if (steps.length) {
+        const box = stepsDisclosure(steps, latin, `steps (${steps.length})`, { compact: true, highlight: change });
+        box.addEventListener('toggle', () => { const p = markerOf(point); if (p) p.getPopup().update(); });
+        li.append(box);
+      }
       list.append(li);
     });
     root.append(list);
@@ -1368,6 +1514,34 @@
   }
 
   /** Open the mode and selection the address asks for; anything unknown selects nothing. */
+  /** Scroll a list's selected item into view inside its own scrolling box (not the page). */
+  function revealSelected(boxSelector) {
+    const box = $(boxSelector);
+    const input = box && box.querySelector('input:checked');
+    const item = input && input.closest('.menu-item');
+    if (!item || item.hidden) return;
+    const boxRect = box.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    if (itemRect.top >= boxRect.top && itemRect.bottom <= boxRect.bottom) return; // already in view
+    box.scrollTop += itemRect.top - boxRect.top - (box.clientHeight - itemRect.height) / 2;
+  }
+
+  /**
+   * When the details of a new selection start below what the sidebar shows (a phone's bottom
+   * panel), scroll the sidebar so they start about a third of the way down; the end of the
+   * list stays in view above them. Where they are already in view, nothing moves.
+   */
+  function revealPanel() {
+    const body = $('#sidebar-body');
+    const panel = $('#change-panel');
+    if (!body || !panel || !body.clientHeight) return; // the panel is collapsed
+    const bodyRect = body.getBoundingClientRect();
+    const bottom = Math.min(bodyRect.bottom, window.innerHeight);
+    const top = panel.getBoundingClientRect().top;
+    if (top <= bottom - 80) return;
+    body.scrollTop += top - (bodyRect.top + (bottom - bodyRect.top) * 0.35);
+  }
+
   function applyHash() {
     const { key, value } = readHash();
     if (key === 'word') {
@@ -1377,6 +1551,9 @@
       if (key === 'change' && value && !state.changes.has(value)) console.warn(`[url] #change=${value} is not a change_id in changes.csv.`);
       select(key === 'change' && state.changes.has(value) ? value : null, { updateHash: false });
     }
+    // An address that names a change or a word (on arrival, Back, a link): show it in the list.
+    revealSelected(state.mode === 'word' ? '#word-list' : '#change-menu');
+    if (key === 'word' || key === 'change') revealPanel();
   }
 
   function initModeSwitch() {
@@ -1420,6 +1597,9 @@
 
     const problems = buildModel({ points, categories, changes, words });
     problems.badSound = badSounds;
+    // derivation_steps.csv is optional too: without it no steps are shown anywhere.
+    const steps = await loadCsv('derivation_steps.csv', { optional: true });
+    Object.assign(problems, buildSteps(steps));
     renderMenu();
     renderWordMenu();
     initModeSwitch();

@@ -22,18 +22,27 @@ for tab in 0:changes 1:words 2:categories 3:points 4:lexical; do
 done
 
 # Optional tabs: a download that fails leaves the old CSV (or none) and the script carries on.
-# sounds (IPA recordings for data/sounds.csv): put the tab's gid here once the tab exists
-# (the number after "gid=" in its address). Empty = skipped; the map works without it.
-SOUNDS_GID=""
-if [ -n "$SOUNDS_GID" ]; then
-  if curl -sfL "https://docs.google.com/spreadsheets/d/$SHEET/export?format=csv&gid=$SOUNDS_GID" -o "$DATA/sounds.csv.part"; then
-    mv "$DATA/sounds.csv.part" "$DATA/sounds.csv"
-    rows=$(($(python3 -c "import csv,sys; print(sum(1 for _ in csv.reader(open(sys.argv[1], encoding='utf-8'))))" "$DATA/sounds.csv") - 1))
-    echo "sounds.csv: $rows rows"
-  else
-    rm -f "$DATA/sounds.csv.part"
-    echo "Could not download the sounds tab (gid $SOUNDS_GID); sounds.csv is unchanged." >&2
+# Put each tab's gid (the number after "gid=" in its address) below once the tab exists.
+# Empty = skipped; the map works without the file.
+SOUNDS_GID=""            # sounds -> data/sounds.csv (clickable IPA)
+DERIVATION_STEPS_GID=""  # derivation_steps -> data/derivation_steps.csv (step-by-step derivations)
+
+optional_tab() {
+  name=$1
+  gid=$2
+  if [ -z "$gid" ]; then
+    echo "$name.csv: skipped (no gid for the $name tab yet; set it in this script)"
+    return 0
   fi
-else
-  echo "sounds.csv: skipped (no gid for the sounds tab yet; set SOUNDS_GID in this script)"
-fi
+  if curl -sfL "https://docs.google.com/spreadsheets/d/$SHEET/export?format=csv&gid=$gid" -o "$DATA/$name.csv.part"; then
+    mv "$DATA/$name.csv.part" "$DATA/$name.csv"
+    rows=$(($(python3 -c "import csv,sys; print(sum(1 for _ in csv.reader(open(sys.argv[1], encoding='utf-8'))))" "$DATA/$name.csv") - 1))
+    echo "$name.csv: $rows rows"
+  else
+    rm -f "$DATA/$name.csv.part"
+    echo "Could not download the $name tab (gid $gid); $name.csv is unchanged." >&2
+  fi
+}
+
+optional_tab sounds "$SOUNDS_GID"
+optional_tab derivation_steps "$DERIVATION_STEPS_GID"
