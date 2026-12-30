@@ -1,0 +1,43 @@
+/* ==========================================================================
+   newton-liu.com — the City Ranking (city-ranking.html), on top of site.css
+   and parks.css: the page wears .parks and its pk-* classes; only what the
+   parks page doesn't have is here (ck-*).
+   ========================================================================== */
+
+/* Where: one menu of continents and countries, beside List / Map. */
+.cities .ck-where {
+  max-width: 100%; min-height: 32px; margin: 0 0 var(--s3); padding: 4px 8px;
+  font: inherit; font-size: var(--t-row); color: var(--text);
+  background: var(--bg-raised); border: 1px solid var(--hairline-strong); border-radius: 0; color-scheme: dark;
+}
+:root[data-theme="light"] .cities .ck-where { color-scheme: light; }
+@media (pointer: coarse) { .cities .ck-where { min-height: 44px; font-size: 16px; } }
+.cities select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.cities .pk-tier-head > span:last-child { font-size: var(--t-label); }
+.cities .pk-row .pk-score-k { letter-spacing: .08em; }
+/* A long city, region and country keep their line; the categories give way first. */
+@media (max-width: 760px) { .cities .pk-row .pk-scores { display: none; } }
+.cities .pk-card .pk-score-k { display: inline; }
+
+/* What each number means, under a category's buttons, the picked one lit. */
+.cities .ck-says { list-style: none; counter-reset: say; margin: var(--s3) 0 0; padding: 0; font-size: var(--t-meta); line-height: 1.7; color: var(--text-faint); }
+.cities .ck-says li { counter-increment: say; display: flex; gap: var(--s3); }
+.cities .ck-says li::before { content: counter(say); flex: 0 0 1ch; font-family: var(--mono); }
+.cities .ck-says li.is-on { color: var(--text); }
+.cities .ck-says li.is-on::before { color: var(--accent); }
+
+.cities .ck-seasons { margin: 0; }
+.cities .pk-axis-line.ck-wide { grid-template-columns: 8rem 1fr; }
+.cities .pk-total { white-space: pre; }
+@media (max-width: 620px) { .cities .pk-axis-line.ck-wide { grid-template-columns: 6rem 1fr; } }
+.cities .ck-credit { margin: var(--s6) 0 0; font-size: var(--t-meta); line-height: 1.6; color: var(--text-faint); }
+.cities .ck-credit a { color: inherit; }
+
+@media print {
+  .ck-print th:nth-child(2) { width: 17%; }
+  .ck-print th:nth-child(3) { width: 24%; }
+  .ck-print th:nth-child(n+4):nth-child(-n+7) { width: 8%; }
+  .ck-print th:nth-child(8) { width: 8%; }
+  .ck-print th:nth-child(9) { width: auto; }
+}

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Ranking — Newton Liu Photography</title>
+<meta name="description" content="Newton Liu: a personal ranking of the cities you have been to, scored by category, then compared two at a time.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Newton Liu Photography">
+<meta property="og:title" content="City Ranking — Newton Liu Photography">
+<meta property="og:description" content="Newton Liu: a personal ranking of the cities you have been to, scored by category, then compared two at a time.">
+<meta property="og:url" content="https://newton-liu.com/city-ranking.html">
+<meta property="og:image" content="https://newton-liu.com/images/_about/1600/B0003302.jpg">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="592">
+<meta property="og:image:alt" content="Photograph from Alaska">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121212">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<script>try{if(localStorage.getItem("theme")==="white"){document.documentElement.dataset.theme="light";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content="#ffffff"}}catch(e){}</script>
+<script>try{if(localStorage.getItem("lang")==="zh"&&!/[?&]edit\b/.test(location.search))document.documentElement.setAttribute("data-site-lang","zh")}catch(e){}</script>
+<link rel="stylesheet" href="assets/site.css?v=6229dcb2">
+<link rel="stylesheet" href="assets/parks.css?v=44f502cd">
+<link rel="stylesheet" href="assets/cities.css?v=720aa8e1">
+</head>
+
+<body data-page="prose" data-base="">
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<!-- No site header, as on the National Park Ranking: only the Black / White
+     switch, which site.js puts in this empty nav. -->
+<header class="masthead pk-masthead">
+  <div class="wrap masthead-inner">
+    <nav class="nav" aria-label="Page"></nav>
+  </div>
+</header>
+
+<main id="main">
+  <!-- The City Ranking (Newton, 2026-12-30), a Projects entry, with the eBird
+       Site Ranking's own logic: category scores first (their total, out of 10,
+       is the tier), then "which did you like more?" inside the tier. Layout
+       only: assets/cities.js draws it, data/cities.json (GeoNames) is what the
+       search finds, and the ranking stays in the visitor's browser (see
+       CLAUDE.md, "City Ranking"). It wears the parks page's styles (.parks). -->
+  <div class="wrap-wide about-body is-bare parks cities">
+    <aside class="about-rail">
+      <h1 class="about-title">City Ranking</h1>
+      <p class="about-name" data-edit="cities.name">Projects · Newton Liu</p>
+      <p class="pk-count" aria-live="polite"></p>
+      <div class="pk-tabs" role="group" aria-label="Show">
+        <button type="button" data-view="ranked" aria-pressed="true">Ranked</button>
+        <button type="button" data-view="add" aria-pressed="false">Add a city</button>
+      </div>
+      <div class="pk-backup">
+        <button type="button" data-act="pdf" hidden>Export PDF</button>
+        <button type="button" data-act="export" hidden>Save a copy</button>
+        <button type="button" data-act="import">Restore a copy</button>
+        <input type="file" accept="application/json,.json" hidden>
+      </div>
+      <p class="ck-credit">Cities: <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+    </aside>
+
+    <div class="pk-column">
+      <div class="pk-view"></div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <p>&copy; <span data-year>2026</span> Newton Liu. All photographs are my own.</p>
+    <p class="footer-links">
+      <a href="index.html#collections">Work</a>
+      <a href="about.html">About</a>
+      <a href="projects.html">Projects</a>
+      <a href="contact.html">Contact</a>
+    </p>
+  </div>
+</footer>
+
+<script src="assets/site.js?v=7eb5a314"></script>
+<script src="assets/edit.js?v=59a5bab4"></script>
+<script src="assets/cities.js?v=7aa51db2"></script>
+</body>
+</html>

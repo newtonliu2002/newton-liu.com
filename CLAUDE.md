@@ -50,6 +50,8 @@ data/text.json              every word on the site that isn't a photograph's;
 journals/<trip>/            a travel journal: index.html (layout only), journal.json,
                             entries/<id>.txt (see "Journals")
 assets/journal.css, journal.js, journal-map.css, journal-map.js   the journal pages only
+city-ranking.html           City Ranking: assets/cities.js, cities.css, data/cities.json (see "City Ranking")
+tools/cities.py             writes data/cities.json from GeoNames' files
 tools/build.py              scans images/, writes photos.json, makes thumbs
 tools/upload.py             puts the photographs in Cloudflare R2, proves they're there
 tools/hooks/                refuse image files in git, and data ahead of R2 (pre-commit, pre-merge-commit)
@@ -1722,6 +1724,57 @@ Ranking". Made like the eBird Site Ranking, but on this site:
 - Listed on projects.html (`#national-park-ranking`, keys
   `projects.parkranking.*`, Chinese in site.js) and in the Projects
   drop-down (NAV_MENUS). The blurb is my draft until he sends his own.
+
+## City Ranking (city-ranking.html)
+
+Asked for 2026-12-30: "can i build a city ranker? something like" Site
+Ranking, then "i want to use the logiv i have in ebird site ranking / give
+categorical scores first then rank pair-wised. then i will make it so that
+friends could rank too like the national park ranking thing". Under Projects
+after National Park Ranking.
+
+- **The logic is Site Ranking's original one** (eBird Explorer before its
+  028c976, 2026-11-06; the live Site Ranking now compares first, as the parks
+  page does. Don't "align" this page with it):
+  1. **Categories first**: food 1–3, things to see 1–3, experience 1–4
+     (`AXES` in cities.js; the names, points and wording are my draft on his
+     3 + 3 + 4). Their total, 3–10, is the city's **tier**.
+  2. **Then pairwise**, only against cities of the same tier, by halving.
+     Which side the new city is on is random, as there. "Too close to call"
+     puts it just above the one shown (Site Ranking's current rule).
+  3. **Score** = decimalScore(): the tier for its best city, 0.9 less for
+     its last, even steps between. A comparison never lifts a city past one
+     with a higher total.
+  Editing without changing the total keeps the place and asks nothing.
+  A city is saved before its first comparison, last in its tier, so leaving
+  half-way loses nothing; Back from the first question undoes it and returns
+  to the filled-in form.
+- **Data: `data/cities.json`**, written by `python3 tools/cities.py <folder>`
+  from GeoNames' dump (every city of 15,000+; CC BY 4.0, so the credit in the
+  rail stays). About 1.4 MB (700 KB zipped), fetched only when a city is
+  being added. ids are `g<GeoNames id>`. A smaller place is added by hand
+  ("x-…", name + country, no pin on the map). Names people also type (NYC,
+  Saigon) are `ALSO` in the tool. City names stay as GeoNames has them, in
+  Chinese too.
+- **The ranking is in the visitor's own browser** (localStorage
+  `city_ranking_v1`; **never rename it**), so anyone can use the page and
+  nobody sees anyone else's. Each rated city carries its own name, country and
+  coordinates. "Save a copy" / "Restore a copy" move it between browsers;
+  only a file with `kind: "city-ranking"` is accepted, and `clean()` repairs
+  what it reads.
+- **Friends are the next step** (his plan): one ranking per person from a
+  Worker, as `park-ranking` does. `drawRanked(st)`, `mapView(st, …)` and
+  `scoreOf(st, id)` already take whichever ranking they are given; the join,
+  the Friends tab and the saves are to be written, and his browser's ranking
+  should be sent up the first time he signs in.
+- **Looks:** it wears the parks page's classes (`.parks`, pk-*, parks.css)
+  plus `ck-*` in cities.css, so a change to parks.css shows here too. No site
+  header, as there. The filter is one menu of the continents and countries
+  that have a rated city (it only hides). Map pins are colored by score, 10
+  green to 3 red, not by rank as on the parks page.
+- noindex and in `PRIVATE_PAGES`, like the parks page. Projects entry
+  `#city-ranking` (keys `projects.cityranking.*`, Chinese in ZH_EDIT); the
+  blurb is my draft until he sends his own.
 
 ## Catalan–Castilian Sound-Change Map (catalan-map/)
 
