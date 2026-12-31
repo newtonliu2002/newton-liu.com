@@ -1515,7 +1515,8 @@ redone for trips, public (his pick).
   2026-12-30): Irvine – San Diego – Tecate – San Felipe – Guerrero Negro –
   Loreto – La Paz – Cabo San Lucas and back, home by Ensenada and Tijuana;
   one pin a place, dates from the report. The road home runs through San
-  Felipe (a Dec 29 checklist), then Highway 3. Hand-joined legs (`_note`;
+  Felipe (a Dec 29 checklist), then Highway 3. Hand-joined legs, drawn to 100 m
+  so they hold up zoomed in (his ask; `_note`;
   route.py now keeps a `_note`). It will be a photo collection: wait for his photos.
   **Pins:** while a trip
   is lit or chosen, the other trips' pins hide (showPins, `.is-away`; his
