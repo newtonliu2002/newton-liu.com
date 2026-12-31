@@ -18,10 +18,21 @@
    "did you like it?" first instead. The styles are parks.css's pk-* classes
    plus cities.css.
 
-   The ranking lives in this browser only (localStorage "city_ranking_v1").
-   Friends are to come, as on the parks page: each rated city carries its own
-   name, country and coordinates, and the lists draw whatever ranking they
-   are given (`st`), so one ranking per person can come from a server later.
+   Newton and his friends (his ask, 2026-12-30: "add it so that my friends
+   could join to. i ranked a few already please do keep those"), as on the
+   parks page: one ranking per person in the "city-ranking" Worker
+   (~/Code/city-ranking), everyone reads everyone's.
+   - "What's your name?" starts a ranking; a name already there asks "Is that
+     you?" and this browser edits that one too (its token in "city_friend_v1").
+     "Newton" asks for the Personal password ("personal_token_v1").
+   - A browser's cities from before it joined come along: claim(). They are
+     never dropped: "city_ranking_v1" stays the browser's own copy, in the
+     same form as ever, and "Not now" keeps using it without joining.
+   - Beside it "city_ranking_sync" says whose copy that is ({ who, base:
+     the server version it holds, pending: changes not sent yet, had: the ids
+     that version had, sig: a check on the copy }); without it the copy is
+     nobody's yet. When another device saved first, take() keeps the server's
+     and adds the cities that are new here.
 
    A ranking: { kind: "city-ranking", v: 3,
                 rated: { id: { f, m (0–3), a (0–2), l (0–2, or null: not
@@ -47,6 +58,10 @@
   var S = window.NLSite;
   var ZH = !!(S && S.lang && S.lang() === "zh");
   var KEY = "city_ranking_v1", WHERE = "city_ranking_where", SHOW = "city_ranking_show", BEFORE = "city_ranking_before_v3";
+  var WHO = "city_ranking_sync", KEPT = "city_ranking_before_join", FRIEND = "city_friend_v1", TOKEN = "personal_token_v1", OWNER = "newton";
+  var LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]api=local\b/.test(location.search);
+  var SYNC = LOCAL ? "http://127.0.0.1:8790" : "https://city-ranking.shoot-planner-worker.workers.dev";
+  var PERSONAL = LOCAL ? "http://127.0.0.1:8788" : "https://personal.shoot-planner-worker.workers.dev";
   var TOP = 10, BOTTOM = 0;
   var SEASONS = ["spring", "summer", "fall", "winter"];
   var CONTS = ["AF", "AN", "AS", "EU", "NA", "OC", "SA"];
@@ -71,7 +86,22 @@
   var OPEN = "l", OPEN_AS = 1;   // asked since v 3: a city scored before counts as a 1 until it is answered
 
   var L = ZH ? {
-    title: "城市排名", ranked: "排名", add: "添加城市",
+    title: "城市排名", ranked: "我的", add: "添加城市", friendsTab: "朋友",
+    joinTitle: "你叫什么名字？", joinNote: "你添加的每个城市都会记在这个名字下，包括到访时间和备注，这里的人都能看到。换一台设备时，输入同一个名字就行。",
+    joinKeep: function (n) { return "你在这个浏览器里已经添加的 " + n + " 个城市会一起带过去。"; },
+    joinGo: "开始", notNow: "先不加入", name: "名字", password: "密码", enter: "进入",
+    isThatYou: function (n, k) { return n + " 已经在这里了（" + k + " 个城市）。是你吗？"; }, yesMe: "是我", notMe: "不是，换个名字",
+    ownerAsk: "这是 Newton 的名字。Newton，请输入密码：", wrong: "密码不对。", many: "尝试次数太多，请稍后再试。",
+    badName: "这个名字用不了，换一个试试。", full: "人数已满。", offline: "暂时连不上服务器。",
+    signedOut: "登录已失效，请重新登录。", newer: "另一台设备刚刚改过，已显示最新版本。", unsynced: "没能同步到服务器，已先保存在本浏览器。",
+    carried: function (n) { return "已带上你之前添加的 " + n + " 个城市。"; },
+    you: "你", youAre: function (n) { return "你是 " + n; }, notYou: "不是你？", leaveAsk: "有些修改还没同步。仍要退出并丢掉这些修改吗？",
+    soloNote: "只保存在本浏览器", soloJoin: "和朋友一起 →",
+    rankingOf: function (n) { return n + "的排名"; }, nothingYet: function (n) { return n + "还没有添加城市。"; },
+    noFriends: "还没有朋友加入。把这个页面发给他们，输入名字就能开始。", legendVs: "“你”一栏是你的名次和分数。",
+    friendsOn: "朋友的评分", othersOn: "其他人的评分", notRated: "还没评", beenShort: "去过",
+    rateToo: "我也来评 →", seeMine: "看我的评分 →", removePerson: function (n) { return "把" + n + "移出"; },
+    removePersonAsk: function (n) { return "把" + n + "和他们的所有城市移出？"; }, titleOf: function (n) { return n + "的城市排名"; },
     count: function (n, c) { return n + " 个城市 · " + c + " 个国家和地区"; },
     none: "你还没有评过分的城市。", first: "添加第一个城市 →", noneHere: "这里还没有评过的城市。",
     legend: "分数满分 10：四项的总分决定档次，两两比较决定档次内的先后。",
@@ -105,7 +135,22 @@
     pdfCols: ["#", "城市", "国家或地区", "得分 /10", "美食 /3", "氛围 /3", "活动 /2", "想住 /2", "季节", "到访"],
     zoomTouch: "用两根手指移动地图", zoomWin: "按住 Ctrl 滚动来缩放地图", zoomMac: "按住 ⌘ 滚动来缩放地图"
   } : {
-    title: "City Ranking", ranked: "Ranked", add: "Add a city",
+    title: "City Ranking", ranked: "Mine", add: "Add a city", friendsTab: "Friends",
+    joinTitle: "What’s your name?", joinNote: "Every city you add is kept under this name, dates and notes included, for everyone here to see. On another device, just type the same name.",
+    joinKeep: function (n) { return n === 1 ? "The city you’ve already added in this browser comes with you." : "The " + n + " cities you’ve already added in this browser come with you."; },
+    joinGo: "Start", notNow: "Not now", name: "Name", password: "Password", enter: "Enter",
+    isThatYou: function (n, k) { return n + " is already here (" + (k === 1 ? "1 city" : k + " cities") + "). Is that you?"; }, yesMe: "Yes, that’s me", notMe: "No, a different name",
+    ownerAsk: "That’s Newton’s name. Newton, your password:", wrong: "That password isn’t right.", many: "Too many tries. Try again in a while.",
+    badName: "That name won’t work here. Try another.", full: "The group is full.", offline: "Can’t reach the server just now.",
+    signedOut: "Signed out. Sign in again to edit.", newer: "Changed on another device: showing the latest.", unsynced: "Couldn’t reach the server; kept in this browser for now.",
+    carried: function (n) { return n === 1 ? "Your city came along." : "Your " + n + " cities came along."; },
+    you: "You", youAre: function (n) { return "You’re " + n; }, notYou: "Not you?", leaveAsk: "Some changes haven’t reached the server yet. Leave anyway and lose them?",
+    soloNote: "Only in this browser", soloJoin: "Join your friends →",
+    rankingOf: function (n) { return n + "’s ranking"; }, nothingYet: function (n) { return n + " hasn’t added any cities yet."; },
+    noFriends: "No friends here yet. Send them this page: they type their name and start.", legendVs: "The You column is your rank and score.",
+    friendsOn: "Friends’ ratings", othersOn: "Everyone else’s ratings", notRated: "Hasn’t rated it", beenShort: "been",
+    rateToo: "Rate it yourself →", seeMine: "See yours →", removePerson: function (n) { return "Remove " + n; },
+    removePersonAsk: function (n) { return "Remove " + n + " and all their cities?"; }, titleOf: function (n) { return n + "’s City Ranking"; },
     count: function (n, c) { return n + (n === 1 ? " city · " : " cities · ") + c + (c === 1 ? " country" : " countries"); },
     none: "No cities ranked yet.", first: "Add your first city →", noneHere: "No cities rated here yet.",
     legend: "Scores are out of 10: the four categories set the tier, your comparisons set the order inside it.",
@@ -145,10 +190,17 @@
 
   var view = root.querySelector(".pk-view");
   var countEl = root.querySelector(".pk-count");
-  var tabs = root.querySelectorAll(".pk-tabs button");
+  var tabsBox = root.querySelector(".pk-tabs"), tabs = tabsBox.querySelectorAll("button");
+  var shareBox = root.querySelector(".pk-share");
   var backupBox = root.querySelector(".pk-backup");
   var fileIn = backupBox.querySelector('input[type="file"]');
   var store = blank(), state = { view: "ranked" }, query = "";
+  // owner: Newton's Personal sign-in. friend: { id, token, name } of a browser
+  // that joined. me: whose ranking this browser edits (null: not said yet).
+  // people: everyone, from the Worker. solo: "Not now". claimed: `store` is
+  // known to be me's; base, pending, had: see "city_ranking_sync" above.
+  var owner = false, friend = {}, me = null, people = [], known = false, solo = false;
+  var claimed = false, base = null, pending = false, had = [], sending = false, asked = 0, again = 0;
 
   // ---- helpers --------------------------------------------------------------
 
@@ -206,6 +258,11 @@
   function beenList(st) {
     return Object.keys(st.been).sort(function (a, b) { return st.been[a].city.name.localeCompare(st.been[b].city.name); });
   }
+  function person(id) { for (var i = 0; i < people.length; i++) if (people[i].id === id) return people[i]; return null; }
+  function whoName(id) { var p = person(id); return id === me ? L.you : p ? p.name : "?"; }
+  function rankingOf(id) { var p; return !id || id === me ? store : (p = person(id)) ? p.data : blank(); }
+  // Newton's row is there from the start; it shows once it has a city.
+  function others(but) { return people.filter(function (p) { return p.id !== but && (p.id !== OWNER || p.id === me || allIds(p.data).length); }); }
   function allIds(st) { return Object.keys(st.rated).concat(Object.keys(st.been)); }
   function fmt(x) { return x == null ? "—" : x.toFixed(1); }
   function rankedList(st) {
@@ -283,16 +340,175 @@
     return st;
   }
 
-  function load() {
+  // ---- this browser's copy ---------------------------------------------------------
+
+  function read(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+  function write(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function getToken() { try { return localStorage.getItem(TOKEN); } catch (e) { return null; } }
+  function setToken(t) { try { if (t) localStorage.setItem(TOKEN, t); else localStorage.removeItem(TOKEN); } catch (e) {} }
+  function unexpired(t) {
     try {
-      var txt = localStorage.getItem(KEY), raw = JSON.parse(txt || "null");
-      if (raw && raw.v < 3 && localStorage.getItem(BEFORE) === null) localStorage.setItem(BEFORE, txt);
-      store = clean(raw);
-    } catch (e) { store = blank(); }
+      var p = t.split(".")[0].replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(atob(p + "===".slice((p.length + 3) % 4))).exp * 1000 > Date.now();
+    } catch (e) { return false; }
+  }
+  function sig(txt) {
+    var h = 5381;
+    for (var i = 0; i < txt.length; i++) h = (h * 33 ^ txt.charCodeAt(i)) >>> 0;
+    return txt.length + "." + h;
+  }
+
+  function load() {
+    var w = read(WHO), txt = null, raw = null;
+    store = blank(); claimed = false; base = null; pending = false; had = [];
+    try { txt = localStorage.getItem(KEY); raw = JSON.parse(txt || "null"); } catch (e) {}
+    if (raw && raw.v < 3) try { if (localStorage.getItem(BEFORE) === null) localStorage.setItem(BEFORE, txt); } catch (e) {}
+    if (w && w.who && w.who !== me) {
+      // Somebody else's copy. Once this browser is another person's, it goes
+      // (kept aside if it had changes that never reached the server).
+      if (me) {
+        if (w.pending) write(KEPT, { who: w.who, data: raw });
+        write(KEY, null);
+        write(WHO, null);
+      }
+      return;
+    }
+    store = clean(raw);
+    if (!w || !w.who) return;   // nobody's yet: pull() claims it
+    claimed = true;
+    base = Number.isInteger(w.base) ? w.base : null;
+    had = Array.isArray(w.had) ? w.had : [];
+    pending = !!w.pending || w.sig !== sig(txt || "");   // changed by an older copy of this page: send it
+  }
+  function keep() {
+    var txt = JSON.stringify(store);
+    try { localStorage.setItem(KEY, txt); } catch (e) { flash(L.unsaved, 9000); return; }
+    if (me && claimed) write(WHO, { who: me, base: base, pending: pending, had: had, sig: sig(txt) });
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { flash(L.unsaved, 9000); }
+    if (me) pending = true;
+    keep();
+    push();
   }
+  function forgetFriend() { friend = {}; write(FRIEND, null); }
+
+  // ---- the server ----------------------------------------------------------------
+
+  function call(method, path, body) {
+    var h = {};
+    if (body) h["Content-Type"] = "application/json";
+    if (owner) h.Authorization = "Bearer " + getToken();
+    else if (friend.id && friend.token) h["X-City-Me"] = friend.id + "." + friend.token;
+    return fetch(SYNC + path, {
+      method: method, cache: "no-store", credentials: "omit", headers: h, body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (b) { return { status: r.status, body: b }; });
+    });
+  }
+
+  // The server's ranking, plus the cities only this browser has: last in their
+  // tier, in the order they were in. seen: ids the server has had; one of
+  // those that is gone there was removed on another device, and stays gone.
+  function mix(server, mine, seen) {
+    var st = clean(server), n = 0;
+    eachTier(function (t) {
+      mine.order[t].forEach(function (id) {
+        if (st.rated[id] || (seen.indexOf(id) >= 0 && !st.been[id])) return;
+        delete st.been[id];
+        st.rated[id] = mine.rated[id];
+        st.order[t].push(id);
+        n++;
+      });
+    });
+    Object.keys(mine.been).forEach(function (id) {
+      if (recOf(st, id) || seen.indexOf(id) >= 0) return;
+      st.been[id] = mine.been[id];
+      n++;
+    });
+    return { st: st, n: n };
+  }
+  // The first time: what this browser had before it joined goes with it.
+  function claim(p) {
+    var n = allIds(store).length, m = mix(p.data, store, []);
+    if (n && allIds(p.data).length) write(KEPT, { who: null, data: store });
+    store = m.st; base = p.updated; had = allIds(p.data); pending = m.n > 0; claimed = true;
+    keep();
+    if (m.n) flash(L.carried(m.n));
+  }
+  // The server moved on without this browser.
+  function take(p) {
+    var m = pending ? mix(p.data, store, had) : { st: clean(p.data), n: 0 };
+    if (pending) flash(L.newer);
+    store = m.st; base = p.updated; had = allIds(p.data); pending = m.n > 0;
+    keep();
+  }
+  function mineIs(updated) {
+    var p = person(me);
+    if (p) { p.data = store; p.updated = updated; }
+  }
+  var LOOKING = { ranked: 1, detail: 1, friends: 1 };   // views a fresh copy may redraw under the reader
+
+  // Everyone's rankings.
+  function pull() {
+    var turn = ++asked, was = JSON.stringify([me, people, store]);
+    return call("GET", "/all").then(function (r) {
+      if (turn !== asked) return;
+      if (r.status !== 200 || !r.body) throw new Error(r.status);
+      var first = !known;
+      known = true;
+      people = (r.body.people || []).map(function (p) { return { id: p.id, name: p.name, data: clean(p.data), updated: p.updated == null ? null : p.updated }; });
+      var now = r.body.me || null;
+      if (me && now !== me) {
+        // The sign-in ran out, or this browser is no longer known.
+        if (owner) { owner = false; setToken(null); flash(L.signedOut); }
+        else { forgetFriend(); write(WHO, null); }   // the copy stays, and goes along when they join again
+        me = null;
+        load();
+        state = { view: "ranked" };
+      }
+      var p = me && person(me);
+      if (p) {
+        if (!claimed) claim(p);
+        else if (p.updated !== base && !(base !== null && p.updated !== null && p.updated < base)) take(p);
+        p.data = store;
+        if (!owner && friend.name !== p.name) { friend.name = p.name; write(FRIEND, friend); }
+        if (pending) push();
+      }
+      if (state.who && !person(state.who)) state = { view: "ranked" };
+      if (!me || (LOOKING[state.view] && (first || JSON.stringify([me, people, store]) !== was))) draw();
+    });
+  }
+  function push() {
+    if (!me || !claimed || !pending || sending) return;
+    var who = me, sent = JSON.stringify(store);
+    sending = true;
+    clearTimeout(again);
+    call("PUT", "/people/" + me, { data: store, base: base }).then(function (r) {
+      sending = false;
+      if (me !== who) return;
+      if (r.status === 200 && r.body) {
+        base = r.body.updated;
+        had = allIds(JSON.parse(sent));
+        pending = JSON.stringify(store) !== sent;   // changed again while it was on its way
+        keep();
+        mineIs(base);
+        push();
+      } else if (r.status === 409 && r.body && r.body.error === "newer") {
+        take({ data: clean(r.body.data), updated: r.body.updated });
+        mineIs(base);
+        if (state.view === "compare") go(recOf(store, state.id) ? { view: "detail", id: state.id } : { view: "ranked" });
+        else if (LOOKING[state.view]) draw();
+        push();
+      } else if (r.status === 401) pull().catch(function () {});
+      else later();
+    }, function () { sending = false; later(); });
+  }
+  function later() {
+    flash(L.unsynced);
+    clearTimeout(again);
+    again = setTimeout(push, 30000);
+  }
+
   function unplace(id) {
     eachTier(function (t) {
       var i = store.order[t].indexOf(id);
@@ -322,8 +538,8 @@
   // ---- the filter and List / Map -------------------------------------------------
 
   var where = getPref(WHERE, "all"), show = getPref(SHOW, "list") === "map" ? "map" : "list";
-  function here(id) {
-    var r = recOf(store, id), c = r && r.city;
+  function here(st, id) {
+    var r = recOf(st, id), c = r && r.city;
     return !!c && (where === "all" || where === "c:" + c.cont || where === "n:" + c.cc);
   }
   // Continents and countries with a city of theirs. Only hides cities from the
@@ -373,22 +589,206 @@
     var top = root.getBoundingClientRect().top + window.scrollY - 80;
     if (window.scrollY > top) window.scrollTo(0, Math.max(0, top));
   }
+  function tally(st) {
+    var ids = allIds(st), lands = {};
+    ids.forEach(function (id) { lands[recOf(st, id).city.country] = 1; });
+    return ids.length ? L.count(ids.length, Object.keys(lands).length) : "";
+  }
+  function rail(who) {
+    var inside = !!me || solo, n = tally(who ? rankingOf(who) : store);
+    tabsBox.hidden = backupBox.hidden = shareBox.hidden = !inside;
+    tabs[2].hidden = !me;
+    countEl.textContent = inside && n ? (who ? whoName(who) + " · " : "") + n : "";
+    backupBox.querySelector('[data-act="pdf"]').hidden = backupBox.querySelector('[data-act="export"]').hidden = !allIds(store).length;
+    shareBox.textContent = "";
+    if (me) {
+      var p = person(me);
+      shareBox.appendChild(el("p", "pk-you", L.youAre(p ? p.name : owner ? "Newton" : friend.name || "")));
+      shareBox.appendChild(button("pk-quiet", L.notYou, leave));
+    } else {
+      shareBox.appendChild(el("p", "pk-you", L.soloNote));
+      shareBox.appendChild(button("pk-quiet", L.soloJoin, function () { solo = false; go({ view: "ranked" }); }));
+    }
+  }
+  function leave() {
+    if (claimed && pending && !window.confirm(L.leaveAsk)) return;
+    if (owner) { owner = false; setToken(null); } else forgetFriend();
+    if (claimed) { write(KEY, null); write(WHO, null); }   // it is on the server; a copy nobody claimed yet stays
+    asked++;
+    me = null;
+    load();
+    go({ view: "ranked" });
+  }
   function draw() {
-    var ids = allIds(store), lands = {};
-    ids.forEach(function (id) { lands[recOf(store, id).city.country] = 1; });
-    countEl.textContent = ids.length ? L.count(ids.length, Object.keys(lands).length) : "";
-    backupBox.querySelector('[data-act="pdf"]').hidden = backupBox.querySelector('[data-act="export"]').hidden = !ids.length;
+    var who = LOOKING[state.view] && state.who && state.who !== me ? state.who : null;
+    rail(who);
     // Add a city is lit while a new one is being found, scored or placed.
     var on = state.view === "add" || state.view === "hand" || (state.view === "rate" && !recOf(store, state.id)) ||
-      (state.view === "compare" && !state.was.rec && !state.was.been) ? "add" : "ranked";
+      (state.view === "compare" && !state.was.rec && !state.was.been) ? "add" : state.view === "friends" || who ? "friends" : "ranked";
     tabs.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-view") === on)); });
     view.textContent = "";
+    if (!me && !solo) return drawJoin();
+    if (me && !known && !allIds(store).length && LOOKING[state.view]) { view.appendChild(el("p", "pk-empty", L.loading)); return; }
+    if (state.view === "friends") return drawFriends();
     if (state.view === "add") return drawAdd();
     if (state.view === "hand") return drawHand();
     if (state.view === "rate") return drawRate();
     if (state.view === "compare") return drawCompare();
-    if (state.view === "detail" && recOf(store, state.id)) return drawDetail();
-    drawRanked(store);
+    if (state.view === "detail" && recOf(rankingOf(who), state.id)) return drawDetail(who);
+    drawRanked(rankingOf(who), who);
+  }
+
+  // ---- joining, as on the parks page ------------------------------------------------
+
+  function drawJoin() {
+    var form = el("form", "pk-join"), row = el("div", "pk-join-row"), input = el("input"), start = el("button", "pk-primary", L.joinGo);
+    var msg = el("p", "pk-msg"), mine = allIds(store).length;
+    form.appendChild(el("h2", "pk-title", L.joinTitle));
+    form.appendChild(el("p", "pk-note", L.joinNote));
+    if (mine) form.appendChild(el("p", "pk-note ck-keep", L.joinKeep(mine)));
+    input.type = "text";
+    input.maxLength = 30;
+    input.autocomplete = "given-name";
+    input.setAttribute("aria-label", L.name);
+    input.placeholder = L.name;
+    start.type = "submit";
+    row.appendChild(input);
+    row.appendChild(start);
+    form.appendChild(row);
+    msg.setAttribute("role", "status");
+    form.appendChild(msg);
+    // "Is that you?" for a name that's already here.
+    var ask2 = el("div", "pk-join-ask"), askText = el("p", "pk-note");
+    var yes = button("pk-primary", L.yesMe, function () { send(true); });
+    ask2.hidden = true;
+    ask2.appendChild(askText);
+    ask2.appendChild(yes);
+    ask2.appendChild(button("pk-quiet", L.notMe, function () { ask2.hidden = true; input.disabled = start.disabled = false; input.select(); }));
+    form.appendChild(ask2);
+    // Newton's password, when the name is his.
+    var pw = el("div", "pk-join-row"), pwIn = el("input"), pwGo = button("pk-primary", L.enter, function () { if (pwIn.value) signIn(pwIn.value, msg, pwGo); });
+    pw.hidden = true;
+    pwIn.type = "password";
+    pwIn.autocomplete = "current-password";
+    pwIn.setAttribute("aria-label", L.password);
+    pwIn.placeholder = L.password;
+    pwIn.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); pwGo.click(); } });
+    pw.appendChild(pwIn);
+    pw.appendChild(pwGo);
+    form.appendChild(pw);
+    // Cities from before there were friends: the list still works on its own.
+    if (mine) {
+      var acts = el("p", "pk-actions ck-notnow");
+      acts.appendChild(button("pk-quiet", L.notNow, function () { solo = true; go({ view: "ranked" }); }));
+      form.appendChild(acts);
+    }
+    function send(sure) {
+      var name = input.value.replace(/\s+/g, " ").trim();
+      if (!name) { input.focus(); return; }
+      start.disabled = yes.disabled = true;
+      msg.textContent = "";
+      call("POST", "/join", { name: name, again: sure }).then(function (r) {
+        var e = r.body && r.body.error;
+        start.disabled = yes.disabled = false;
+        if (r.status === 200 && r.body && r.body.token) {
+          friend = { id: r.body.id, token: r.body.token, name: r.body.name };
+          write(FRIEND, friend);
+          enter(friend.id, sure);
+        } else if (e === "owner") {
+          msg.textContent = L.ownerAsk;
+          pw.hidden = false;
+          pwIn.focus();
+        } else if (e === "name-taken") {
+          askText.textContent = L.isThatYou(r.body.name, r.body.cities || 0);
+          ask2.hidden = false;
+          input.disabled = start.disabled = true;
+          yes.focus();
+        } else msg.textContent = e === "full" ? L.full : e === "bad-name" ? L.badName : r.status === 429 ? L.many : L.offline;
+      }, function () { start.disabled = yes.disabled = false; msg.textContent = L.offline; });
+    }
+    form.addEventListener("submit", function (ev) { ev.preventDefault(); pw.hidden = true; send(false); });
+    view.appendChild(form);
+    if (!COARSE) input.focus({ preventScroll: true });
+  }
+  function enter(id, sure) {
+    me = id;
+    known = false;
+    load();
+    state = { view: sure || allIds(store).length ? "ranked" : "add" };
+    draw();
+    pull().catch(unreached);
+  }
+  function unreached() { known = true; if (LOOKING[state.view]) draw(); flash(L.offline); }
+  function signIn(password, msg, btn) {
+    btn.disabled = true;
+    fetch(PERSONAL + "/login", {
+      method: "POST", cache: "no-store", credentials: "omit",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: password })
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (b) {
+        btn.disabled = false;
+        if (r.status !== 200 || !b || !b.token) { msg.textContent = r.status === 401 ? L.wrong : r.status === 429 ? L.many : L.offline; return; }
+        setToken(b.token);
+        owner = true;
+        forgetFriend();
+        enter(OWNER, true);
+      });
+    }).catch(function () { btn.disabled = false; msg.textContent = L.offline; });
+  }
+
+  // ---- the friends ------------------------------------------------------------------
+
+  function drawFriends() {
+    var list = others(me);
+    if (!list.length) { view.appendChild(el("p", "pk-note", L.noFriends)); return; }
+    var ul = el("ul", "pk-list");
+    list.forEach(function (p) {
+      var li = el("li"), b = button("pk-row", null, function () { go({ view: "ranked", who: p.id }); }), nm = el("span", "pk-name");
+      nm.appendChild(el("span", "pk-park", p.name));
+      nm.appendChild(el("span", "pk-state", tally(p.data) || L.nCities(0)));
+      b.appendChild(nm);
+      b.appendChild(el("span", "pk-go", "→"));
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    view.appendChild(ul);
+  }
+  // Newton may take a friend out (under their ranking).
+  function removeFoot(who) {
+    if (!owner || !who || who === OWNER) return;
+    var acts = el("p", "pk-actions pk-foot");
+    acts.appendChild(button("pk-quiet", L.removePerson(whoName(who)), function () {
+      if (!window.confirm(L.removePersonAsk(whoName(who)))) return;
+      call("DELETE", "/people/" + who).then(function (r) {
+        if (r.status !== 200) { flash(r.status === 401 ? L.signedOut : L.offline); return; }
+        people = people.filter(function (p) { return p.id !== who; });
+        go({ view: "friends" });
+      }, function () { flash(L.offline); });
+    }));
+    view.appendChild(acts);
+  }
+  // Every other person's rating of a city, on its page.
+  function everyone(id, who) {
+    var list = others(who || me);
+    if (!me || !list.length) return;
+    var rows = list.map(function (p) {
+      var st = rankingOf(p.id), r = recOf(st, id), score = st.rated[id] ? scoreOf(st, id) : null;
+      return { p: p, st: st, r: r, score: score, at: score !== null ? 2 : r ? 1 : 0 };
+    }).sort(function (a, b) { return b.at - a.at || (b.score || 0) - (a.score || 0) || whoName(a.p.id).localeCompare(whoName(b.p.id)); });
+    var sec = el("section", "pk-everyone"), ul = el("ul", "pk-list");
+    sec.appendChild(el("h3", "pk-label", who ? L.othersOn : L.friendsOn));
+    rows.forEach(function (x) {
+      var li = el("li"), nm = el("span", "pk-name"), ranks = x.at === 2 ? rankedList(x.st) : [];
+      var b = x.r ? button("pk-row", null, function () { go({ view: "detail", id: id, who: x.p.id }); }) : el("div", "pk-row is-off");
+      nm.appendChild(el("span", "pk-park", whoName(x.p.id)));
+      nm.appendChild(el("span", "pk-state", x.at === 2 ? L.of(ranks.indexOf(id) + 1, ranks.length) : x.r ? L.been : L.notRated));
+      b.appendChild(nm);
+      if (x.at === 2) { b.appendChild(scoreLine(x.r)); b.appendChild(el("span", "pk-sum", fmt(x.score))); }
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    sec.appendChild(ul);
+    view.appendChild(sec);
   }
 
   function points(r, ax) { return r[ax.k] === null ? "?" : String(r[ax.k]); }
@@ -423,8 +823,16 @@
     p.appendChild(button("pk-quiet", L.openGo, function () { go({ view: "rate", id: open.indexOf(id) >= 0 ? id : open[0] }); }));
     view.appendChild(p);
   }
-  function drawRanked(st) {
+  // who: the friend whose ranking st is (none: one's own).
+  function drawRanked(st, who) {
     var ids = rankedList(st), been = beenList(st);
+    if (who) {
+      var h = el("div", "pk-head");
+      h.appendChild(button("pk-back", L.back, function () { go({ view: "friends" }); }));
+      h.appendChild(el("h2", "pk-title", L.rankingOf(whoName(who))));
+      view.appendChild(h);
+      if (!ids.length && !been.length) { view.appendChild(el("p", "pk-note", L.nothingYet(whoName(who)))); removeFoot(who); return; }
+    }
     if (!ids.length && !been.length) {
       view.appendChild(el("p", "pk-note pk-lead", L.none));
       view.appendChild(button("pk-primary", L.first, function () { go({ view: "add" }); }));
@@ -434,29 +842,51 @@
     bars.appendChild(whereBar(st));
     bars.appendChild(showBar());
     view.appendChild(bars);
-    var shown = ids.filter(here);
-    been = been.filter(here);
-    if (show === "map") return mapView(st, shown.concat(been));
-    openLine(st);
-    if (shown.length || !been.length) view.appendChild(el("p", "pk-note pk-lead", shown.length ? L.legend : L.noneHere));
+    function inView(id) { return here(st, id); }
+    var shown = ids.filter(inView);
+    been = been.filter(inView);
+    if (show === "map") { mapView(st, shown.concat(been), who); removeFoot(who); return; }
+    if (!who) openLine(st);
+    if (shown.length || !been.length) view.appendChild(el("p", "pk-note pk-lead", shown.length ? L.legend + (who ? " " + L.legendVs : "") : L.noneHere));
+    // On a friend's list, a You column beside theirs, as on the parks page:
+    // your rank among the cities shown and your score.
+    var mine = {};
+    if (who) rankedList(store).filter(function (id) { return here(store, id); }).forEach(function (id, i) { mine[id] = i + 1; });
+    function beside(id, theirs) {
+      if (!who) return theirs == null ? [] : [scoreLine(st.rated[id]), el("span", "pk-sum", theirs)];
+      var both = el("span", "pk-both"), you = el("span", "pk-mine"), them = el("span", "pk-two");
+      if (mine[id]) {
+        you.appendChild(el("span", "pk-mine-rank", "#" + mine[id]));
+        you.appendChild(el("span", "pk-mine-n", fmt(scoreOf(store, id))));
+      } else you.appendChild(el("span", "pk-mine-rank", store.been[id] ? L.beenShort : "—"));
+      if (theirs != null) them.appendChild(el("span", "pk-sum", theirs));
+      both.appendChild(you);
+      both.appendChild(them);
+      return [both];
+    }
     var rank = 0;
     function section(name, list, row) {
       if (!list.length) return;
-      var sec = el("section", "pk-tier"), hd = el("h2", "pk-tier-head"), ol = el("ol", "pk-list");
+      var sec = el("section", "pk-tier"), hd = el("h2", "pk-tier-head"), ol = el("ol", "pk-list" + (who ? " pk-vs" : ""));
       hd.appendChild(el("span", "pk-tier-n", name));
-      hd.appendChild(el("span", null, L.nCities(list.length)));
+      if (who) {
+        hd.classList.add("pk-vs-head");
+        hd.appendChild(el("span", "pk-col pk-col-you", L.you));
+        hd.appendChild(el("span", "pk-col pk-col-them", whoName(who)));
+      } else hd.appendChild(el("span", null, L.nCities(list.length)));
       sec.appendChild(hd);
-      list.forEach(function (id) { ol.appendChild(row(id, function () { go({ view: "detail", id: id }); })); });
+      list.forEach(function (id) { ol.appendChild(row(id, function () { go({ view: "detail", id: id, who: who || undefined }); })); });
       sec.appendChild(ol);
       view.appendChild(sec);
     }
     eachTier(function (t) {
-      section(L.tier(t), st.order[t].filter(here), function (id, open) {
+      section(L.tier(t), st.order[t].filter(inView), function (id, open) {
         rank++;
-        return cityRow(st.rated[id].city, [scoreLine(st.rated[id]), el("span", "pk-sum", fmt(scoreOf(st, id)))], open, rank);
+        return cityRow(st.rated[id].city, beside(id, fmt(scoreOf(st, id))), open, rank);
       });
     });
-    section(L.been, been, function (id, open) { return cityRow(st.been[id].city, [], open, ""); });
+    section(L.been, been, function (id, open) { return cityRow(st.been[id].city, beside(id, null), open, ""); });
+    removeFoot(who);
   }
 
   // ---- finding a city ------------------------------------------------------------
@@ -793,13 +1223,14 @@
 
   // ---- a city's page -----------------------------------------------------------------
 
-  function drawDetail() {
-    var id = state.id, r = recOf(store, id), been = !store.rated[id], t = totalOf(r), list = rankedList(store);
-    view.appendChild(head(r.city, function () { go({ view: "ranked" }); }));
+  function drawDetail(who) {
+    var st = rankingOf(who), id = state.id, r = recOf(st, id), been = !st.rated[id], t = totalOf(r), list = rankedList(st);
+    view.appendChild(head(r.city, function () { go({ view: "ranked", who: who || undefined }); }));
+    if (who) view.appendChild(el("p", "pk-label", L.rankingOf(whoName(who))));
     var box = el("div", "pk-detail"), big = el("p", "pk-big");
     if (been) box.appendChild(el("p", "ck-been-k", L.been));
     else {
-      big.appendChild(el("span", "pk-big-n", fmt(scoreOf(store, id))));
+      big.appendChild(el("span", "pk-big-n", fmt(scoreOf(st, id))));
       big.appendChild(el("span", "pk-big-of", "/ " + TOP));
       big.appendChild(el("span", "pk-big-rank", L.of(list.indexOf(id) + 1, list.length)));
       box.appendChild(big);
@@ -812,13 +1243,22 @@
       box.appendChild(row);
     }
     if (!been) AXES.forEach(function (ax) { line(axisName(ax), points(r, ax) + " / " + ax.max, r[ax.k] === null ? L.openTxt : ax.say[r[ax.k]]); });
-    if (!been) line(L.total, t + " / " + TOP, L.tier(t) + " · " + L.of(store.order[t].indexOf(id) + 1, store.order[t].length));
+    if (!been) line(L.total, t + " / " + TOP, L.tier(t) + " · " + L.of(st.order[t].indexOf(id) + 1, st.order[t].length));
     if (r.season) line(L.seasonK, null, L.season[r.season]);
     if (r.visits.length) line(L.visited, null, visitsText(r, " · "));
     if (r.notes) box.appendChild(el("p", "pk-notes", r.notes));
     view.appendChild(box);
-    openLine(store, id);
+    if (!who) openLine(store, id);
+    everyone(id, who);
     var acts = el("p", "pk-actions");
+    if (who) {
+      var had1 = recOf(store, id);
+      acts.appendChild(button("pk-primary", had1 ? L.seeMine : L.rateToo, function () {
+        go(had1 ? { view: "detail", id: id } : { view: "rate", id: id, city: r.city });
+      }));
+      view.appendChild(acts);
+      return;
+    }
     acts.appendChild(button("pk-primary", L.addMore, function () { query = ""; go({ view: "add" }); }));
     acts.appendChild(button("pk-quiet", been ? L.rateIt : L.edit, function () { go({ view: "rate", id: id }); }));
     if (been) acts.appendChild(button("pk-quiet", L.editBeen, function () { go({ view: "rate", id: id, skip: true }); }));
@@ -906,7 +1346,7 @@
     return mlLoad;
   }
 
-  function mapView(st, ids) {
+  function mapView(st, ids, who) {
     if (!mapBox) {
       mapBox = el("div", "pk-map");
       mapEl = el("div", "pk-map-canvas");
@@ -929,7 +1369,7 @@
     key.appendChild(el("span", "pk-key", L.mapCount(on.length) + (on.length < ids.length ? " · " + L.offMap(ids.length - on.length) : "")));
     view.appendChild(key);
     if (mapFailed) { view.insertBefore(el("p", "pk-note", L.mapFailed), mapBox); mapBox.hidden = true; return; }
-    mapWant = { st: st, ids: on };
+    mapWant = { st: st, ids: on, who: who || undefined };
     loadMapLibre().then(startMap, function () { mapFailed = true; if (state.view === "ranked" && show === "map") draw(); });
     if (map) { map.resize(); if (mapReady) placePins(); }
   }
@@ -973,7 +1413,7 @@
       var e = button("pk-pin", null, function (ev) {
         ev.stopPropagation();
         if (COARSE && !e.classList.contains("is-open")) { closeTips(); e.classList.add("is-open"); return; }
-        go({ view: "detail", id: id });
+        go({ view: "detail", id: id, who: w.who });
       });
       e.setAttribute("aria-label", c.name + ", " + (score == null ? L.been : fmt(score) + " / " + TOP));
       e.style.setProperty("--pin", score == null ? "var(--ck-been)" : pinColor(score));
@@ -1032,11 +1472,11 @@
   // Export PDF, as on the parks page: a page built for the print dialog
   // (.pk-print; parks.css hides everything else on paper), a table a tier.
   backupBox.querySelector('[data-act="pdf"]').addEventListener("click", function () {
-    var old = document.querySelector(".pk-print");
+    var old = document.querySelector(".pk-print"), title = me && me !== OWNER && friend.name ? L.titleOf(friend.name) : L.title;
     if (old) old.remove();
-    var page = el("section", "pk-print ck-print"), today = new Date(), been = beenList(store).filter(here),
-        shown = rankedList(store).filter(here).concat(been), rank = 0;
-    page.appendChild(el("h1", null, L.title));
+    var page = el("section", "pk-print ck-print"), today = new Date(), mine = function (id) { return here(store, id); }, been = beenList(store).filter(mine),
+        shown = rankedList(store).filter(mine).concat(been), rank = 0;
+    page.appendChild(el("h1", null, title));
     var d = ZH ? today.getFullYear() + "年" + (today.getMonth() + 1) + "月" + today.getDate() + "日"
                : today.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
     var scope = where === "all" || !shown.length ? "" : where.charAt(0) === "c" ? L.cont[where.slice(2)] : recOf(store, shown[0]).city.country;
@@ -1066,7 +1506,7 @@
       page.appendChild(tb);
     }
     eachTier(function (t) {
-      table(L.tier(t), L.pdfCols, store.order[t].filter(here), null, function (i) { return i > 2 && i < 8; }, function (r, id) {
+      table(L.tier(t), L.pdfCols, store.order[t].filter(mine), null, function (i) { return i > 2 && i < 8; }, function (r, id) {
         rank++;
         return [String(rank), r.city.name, placeText(r.city), fmt(scoreOf(store, id))].concat(AXES.map(function (ax) { return points(r, ax); }));
       });
@@ -1075,7 +1515,7 @@
     document.body.appendChild(page);
     document.body.classList.add("pk-printing");
     var was = document.title;
-    document.title = L.title;   // the PDF's suggested file name
+    document.title = title;   // the PDF's suggested file name
     window.addEventListener("afterprint", function done() {
       document.title = was;
       document.body.classList.remove("pk-printing");
@@ -1092,15 +1532,29 @@
     root.querySelector(".about-name").textContent = "项目 · Newton Liu";
     tabs[0].textContent = L.ranked;
     tabs[1].textContent = L.add;
+    tabs[2].textContent = L.friendsTab;
     backupBox.querySelector('[data-act="pdf"]').textContent = L.pdf;
     backupBox.querySelector('[data-act="export"]').textContent = L.exportK;
     backupBox.querySelector('[data-act="import"]').textContent = L.importK;
   }
+  friend = read(FRIEND) || {};
+  if (!friend.id || !friend.token) friend = {};
+  owner = !!(getToken() && unexpired(getToken()));
+  me = owner ? OWNER : friend.id || null;
   load();
   draw();
+  if (me) pull().catch(unreached);
+  window.addEventListener("focus", function () {
+    if (!me) return;
+    if (claimed && pending) push();
+    else if (!sending && LOOKING[state.view]) pull().catch(function () {});
+  });
+  window.addEventListener("online", push);
   // Rated in another tab: show it, unless something is being filled in here.
   window.addEventListener("storage", function (ev) {
     if (ev.key !== KEY && ev.key !== null) return;
+    var w = read(WHO);
+    if (w && w.who && w.who !== me) { location.reload(); return; }   // somebody joined in the other tab
     load();
     if (state.view === "compare" || (state.view === "rate" && state.id && recOf(store, state.id))) go({ view: "ranked" });
     else if (state.view === "ranked" || state.view === "detail") draw();

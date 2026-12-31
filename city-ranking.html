@@ -23,7 +23,7 @@
 <script>try{if(localStorage.getItem("lang")==="zh"&&!/[?&]edit\b/.test(location.search))document.documentElement.setAttribute("data-site-lang","zh")}catch(e){}</script>
 <link rel="stylesheet" href="assets/site.css?v=6229dcb2">
 <link rel="stylesheet" href="assets/parks.css?v=44f502cd">
-<link rel="stylesheet" href="assets/cities.css?v=47196873">
+<link rel="stylesheet" href="assets/cities.css?v=0bdfa79a">
 </head>
 
 <body data-page="prose" data-base="">
@@ -43,18 +43,21 @@
        Site Ranking's own logic: category scores first (their total, out of 10,
        is the tier), then "which did you like more?" inside the tier. Layout
        only: assets/cities.js draws it, data/cities.json (GeoNames) is what the
-       search finds, and the ranking stays in the visitor's browser (see
-       CLAUDE.md, "City Ranking"). It wears the parks page's styles (.parks). -->
+       search finds, and the rankings are Newton's and his friends', in the
+       city-ranking Worker, with a copy in each one's browser (see CLAUDE.md,
+       "City Ranking"). It wears the parks page's styles (.parks). -->
   <div class="wrap-wide about-body is-bare parks cities">
     <aside class="about-rail">
       <h1 class="about-title">City Ranking</h1>
       <p class="about-name" data-edit="cities.name">Projects · Newton Liu</p>
       <p class="pk-count" aria-live="polite"></p>
-      <div class="pk-tabs" role="group" aria-label="Show">
-        <button type="button" data-view="ranked" aria-pressed="true">Ranked</button>
+      <div class="pk-tabs" role="group" aria-label="Show" hidden>
+        <button type="button" data-view="ranked" aria-pressed="true">Mine</button>
         <button type="button" data-view="add" aria-pressed="false">Add a city</button>
+        <button type="button" data-view="friends" aria-pressed="false">Friends</button>
       </div>
-      <div class="pk-backup">
+      <div class="pk-share" hidden></div>
+      <div class="pk-backup" hidden>
         <button type="button" data-act="pdf" hidden>Export PDF</button>
         <button type="button" data-act="export" hidden>Save a copy</button>
         <button type="button" data-act="import">Restore a copy</button>
@@ -81,8 +84,8 @@
   </div>
 </footer>
 
-<script src="assets/site.js?v=b177ae1a"></script>
+<script src="assets/site.js?v=4ad83975"></script>
 <script src="assets/edit.js?v=59a5bab4"></script>
-<script src="assets/cities.js?v=36d26fd5"></script>
+<script src="assets/cities.js?v=4577a7b9"></script>
 </body>
 </html>

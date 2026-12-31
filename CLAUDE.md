@@ -1781,17 +1781,35 @@ after National Park Ranking.
   ("x-…", name + country, no pin on the map). Names people also type (NYC,
   Saigon) are `ALSO` in the tool. City names stay as GeoNames has them, in
   Chinese too.
-- **The ranking is in the visitor's own browser** (localStorage
-  `city_ranking_v1`; **never rename it**), so anyone can use the page and
-  nobody sees anyone else's. Each rated city carries its own name, country and
-  coordinates. "Save a copy" / "Restore a copy" move it between browsers;
-  only a file with `kind: "city-ranking"` is accepted, and `clean()` repairs
-  what it reads.
-- **Friends are the next step** (his plan): one ranking per person from a
-  Worker, as `park-ranking` does. `drawRanked(st)`, `mapView(st, …)` and
-  `scoreOf(st, id)` already take whichever ranking they are given; the join,
-  the Friends tab and the saves are to be written, and his browser's ranking
-  should be sent up the first time he signs in.
+- **Newton and his friends** (his ask, 2026-12-30: "add it so that my friends
+  could join to. i ranked a few already please do keep those"), as on the
+  parks page: one ranking per person in the `city-ranking` Worker
+  (https://city-ranking.shoot-planner-worker.workers.dev, repo
+  ~/Code/city-ranking, D1 `city-ranking`, tables `people` + `devices`; its
+  README has the API and the deploy steps).
+  - "What's your name?", no password; a name already there asks "Is that
+    you?" and then this browser edits that ranking too (`city_friend_v1`).
+    "Newton" asks for the Personal password (`personal_token_v1`); his row is
+    id `newton`, hidden from others while empty, and only he can write it or
+    remove a friend. Everyone with the page reads everyone's, notes and visit
+    dates included.
+  - **Cities from before joining are kept.** `city_ranking_v1` (**never rename
+    it**) stays this browser's copy, in the same form as before friends;
+    `city_ranking_sync` beside it says whose it is. With no such note the
+    copy is nobody's yet, and `claim()` sends it up under the name that joins
+    or signs in, merging into what is there (the server's rating wins, new
+    cities go last in their tier; the copy before a merge is kept in
+    `city_ranking_before_join`). "Not now" uses the page without joining.
+  - Saves send `{data, base}`; 409 means another device saved first, and
+    `take()` keeps the server's list plus the cities new here. Unsent changes
+    wait in the browser and go up when it is back online.
+  - Friends tab, a You column on a friend's list, and everyone's rating on a
+    city's page, as on the parks page. `rankingOf(who)` is the one place a
+    view gets the ranking it draws.
+  - `?api=local` on the preview uses ports 8788 (a stand-in for `personal`)
+    and 8790: `npm run dev:personal`, `npm run dev`, then `npm test`.
+  - "Save a copy" / "Restore a copy" only take a file with
+    `kind: "city-ranking"`; `clean()` repairs whatever it reads.
 - **Looks:** it wears the parks page's classes (`.parks`, pk-*, parks.css)
   plus `ck-*` in cities.css, so a change to parks.css shows here too. No site
   header, as there. The filter is one menu of the continents and countries
