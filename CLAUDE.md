@@ -1743,13 +1743,18 @@ after National Park Ranking.
 - **The logic is Site Ranking's original one** (eBird Explorer before its
   028c976, 2026-11-06; the live Site Ranking now compares first, as the parks
   page does. Don't "align" this page with it):
-  1. **Categories first** (`AXES` in cities.js). The categories, points and
-     words are **his**, 2026-12-30; keep his bluntness: food 1 garbage,
-     2 fine, 3 good, 4 food is the trip; activities 1 boring, 2 some stuff,
-     3 very fun; atmosphere 1 disgusting, 2 nothing to note, 3 actually
-     pleasant (the Chinese is my translation). Their total, 3–10, is the
-     city's **tier**. The first day's draft (food 3, things to see 3,
-     experience 4; data `v: 1`) is carried over by `fromV1()`.
+  1. **Categories first** (`AXES` in cities.js), **his**, settled 2026-12-30
+     after two rounds ("i want 4 tiers for food and 4 tiers for atmosphere",
+     "2 0-3, and 2 0-2"); all start at 0; keep his bluntness:
+     food 0 garbage, 1 fine, 2 good, 3 food is the trip; atmosphere
+     0 disgusting, 1 nothing to note, 2 actually pleasant, 3 didn't want to
+     leave (that one is my wording); activities 0 boring, 1 some stuff,
+     2 very fun; would you live there? 0 no, 1 maybe, 2 yes. The Chinese is my
+     translation. Their total, 0–10, is the city's **tier** (0 is a real
+     tier: test for null, never for falsy).
+     Data `v: 3`. `upgrade()` carries v 1 and v 2 over: the same words, and
+     `l: null` ("Would you live there?" not answered) counting as Maybe, which
+     keeps the old order; the list asks for the answer ("Answer →").
   2. **Then pairwise**, only against cities of the same tier, by halving.
      Which side the new city is on is random, as there. "Too close to call"
      puts it just above the one shown (Site Ranking's current rule).
@@ -1788,7 +1793,7 @@ after National Park Ranking.
   plus `ck-*` in cities.css, so a change to parks.css shows here too. No site
   header, as there. The filter is one menu of the continents and countries
   that have a rated city (it only hides). Map pins are colored by score, 10
-  green to 3 red, not by rank as on the parks page.
+  green to 0 red, not by rank as on the parks page.
 - noindex and in `PRIVATE_PAGES`, like the parks page. Projects entry
   `#city-ranking` (keys `projects.cityranking.*`, Chinese in ZH_EDIT); the
   blurb is my draft until he sends his own.

@@ -4,8 +4,8 @@
    categorical scores first then rank pair-wised".
 
    Rating a city:
-   1. Score it: food 1–4, activities 1–3, atmosphere 1–3. The total, 3 to
-      10, is its tier (as Site Ranking's three categories add up to 10).
+   1. Score it: food 0–3, atmosphere 0–3, activities 0–2, "Would you live
+      there?" 0–2. The total, 0 to 10, is its tier.
    2. "Which did you like more?" places it among the cities of the same tier
       by halving the tier (Beli-style), so a tier of 8 takes at most 4
       questions. A tier with no other city needs none.
@@ -23,18 +23,20 @@
    name, country and coordinates, and the lists draw whatever ranking they
    are given (`st`), so one ranking per person can come from a server later.
 
-   A ranking: { kind: "city-ranking", v: 2,
-                rated: { id: { f (1–4), a, m (1–3), visits ["YYYY-MM(-DD)"],
+   A ranking: { kind: "city-ranking", v: 3,
+                rated: { id: { f, m (0–3), a (0–2), l (0–2, or null: not
+                               answered yet), visits ["YYYY-MM(-DD)"],
                                season, notes, city: { name, region, country, cc,
                                cont, lat, lng } } },
-                order: { "10": [id, …best first], … "3": [] },
+                order: { "10": [id, …best first], … "0": [] },
                 been: { id: { visits, season, notes, city } } }
    been: "Been to, can't judge" (Newton, 2026-12-30): on the map and at the
    end of the list, with no score, tier or comparisons, until it is rated.
    An id is in rated or in been, never both; recOf() finds it in either.
    ids: "g<GeoNames id>", or "x-…" for a place added by hand.
-   v 1, the page's first day, had f, t (things to see) and e (experience,
-   1–4): fromV1() carries those cities over.
+   v 1 had f, t (things to see) and e (experience, 1–4), v 2 f (1–4), a and
+   m (1–3): upgrade() carries those cities over, and what was there before is
+   kept once in "city_ranking_before_v3".
    ========================================================================== */
 
 (function () {
@@ -44,8 +46,8 @@
   if (!root) return;
   var S = window.NLSite;
   var ZH = !!(S && S.lang && S.lang() === "zh");
-  var KEY = "city_ranking_v1", WHERE = "city_ranking_where", SHOW = "city_ranking_show";
-  var TOP = 10, BOTTOM = 3;
+  var KEY = "city_ranking_v1", WHERE = "city_ranking_where", SHOW = "city_ranking_show", BEFORE = "city_ranking_before_v3";
+  var TOP = 10, BOTTOM = 0;
   var SEASONS = ["spring", "summer", "fall", "winter"];
   var CONTS = ["AF", "AN", "AS", "EU", "NA", "OC", "SA"];
 
@@ -53,22 +55,26 @@
   // Their most points must add up to TOP. Changing them (or
   // their points) moves rated cities to other tiers: clean() re-files them.
   var AXES = [
-    { k: "f", max: 4, en: "Food", zh: "美食", say: ZH ?
+    { k: "f", max: 3, en: "Food", zh: "美食", say: ZH ?
       ["难吃", "还行", "好吃", "就是为吃来的"] :
       ["Garbage", "Fine", "Good", "Food is the trip"] },
-    { k: "a", max: 3, en: "Activities", zh: "活动", say: ZH ?
+    { k: "m", max: 3, en: "Atmosphere", zh: "氛围", say: ZH ?
+      ["恶心", "没什么特别", "真的挺舒服", "舍不得走"] :
+      ["Disgusting", "Nothing to note", "Actually pleasant", "Didn’t want to leave"] },
+    { k: "a", max: 2, en: "Activities", zh: "活动", say: ZH ?
       ["无聊", "有点东西", "很好玩"] :
       ["Boring", "Some stuff", "Very fun"] },
-    { k: "m", max: 3, en: "Atmosphere", zh: "氛围", say: ZH ?
-      ["恶心", "没什么特别", "真的挺舒服"] :
-      ["Disgusting", "Nothing to note", "Actually pleasant"] }
+    { k: "l", max: 2, en: "Live there", zh: "想住", ask: ZH ? "想住在那里吗？" : "Would you live there?", say: ZH ?
+      ["不想", "也许", "想"] :
+      ["No", "Maybe", "Yes"] }
   ];
+  var OPEN = "l", OPEN_AS = 1;   // asked since v 3: a city scored before counts as Maybe until it is answered
 
   var L = ZH ? {
     title: "城市排名", ranked: "排名", add: "添加城市",
     count: function (n, c) { return n + " 个城市 · " + c + " 个国家和地区"; },
     none: "你还没有评过分的城市。", first: "添加第一个城市 →", noneHere: "这里还没有评过的城市。",
-    legend: "分数满分 10：三项的总分决定档次，两两比较决定档次内的先后。",
+    legend: "分数满分 10：四项的总分决定档次，两两比较决定档次内的先后。",
     everywhere: "全部地区", whereLabel: "地区",
     cont: { AF: "非洲", AN: "南极洲", AS: "亚洲", EU: "欧洲", NA: "北美洲", OC: "大洋洲", SA: "南美洲" },
     show: { list: "列表", map: "地图" }, showLabel: "显示方式", mapFailed: "地图加载失败。",
@@ -80,7 +86,7 @@
     byHand: "找不到？手动添加", handTitle: "手动添加一个地方", handNote: "列表包括人口一万五千以上的城市。手动添加的地方不会显示在地图上。",
     cityName: "名称", region: "州、省或地区", country: "国家或地区", next: "继续",
     rate: "评分", back: "← 返回", cancel: "取消", save: "保存", saveCompare: "保存并比较", optional: "（选填）",
-    scoreIt: "先打分", total: "总分", scoreNote: "三项加起来满分 10，总分决定它在哪一档；然后和同档的城市两两比较。",
+    scoreIt: "先打分", total: "总分", scoreNote: "四项加起来满分 10，总分决定它在哪一档；然后和同档的城市两两比较。",
     visited: "到访时间", visitNote: "填年月，或具体日期；去过几次就加几行。", addVisit: "+ 再加一次", removeVisit: "删去这一次",
     dayK: "日", monthK: "月", yearK: "年", seasonK: "季节", notes: "备注",
     season: { spring: "春天", summer: "夏天", fall: "秋天", winter: "冬天" },
@@ -88,6 +94,7 @@
     of: function (r, n) { return "第 " + r + " 名，共 " + n + " 个"; },
     addMore: "再添加一个 →", edit: "修改评分", recompare: "重新比较", remove: "删除评分",
     removeAsk: function (n) { return "删除你对" + n + "的评分？"; },
+    openNote: function (n) { return "还有 " + n + " 个城市没有回答“想住在那里吗？”，回答之前按“也许”算。"; }, openGo: "去回答 →", openTxt: "还没回答，先按“也许”算",
     been: "去过，没法评", beenNote: "会显示在地图和列表上，没有分数，也不参加比较。以后随时可以评分。",
     rateIt: "给它评分", editBeen: "修改到访时间和备注", removeBeen: "删除", removeBeenAsk: function (n) { return "删除" + n + "？"; },
     beenCols: ["", "城市", "国家或地区", "季节", "到访"],
@@ -95,13 +102,13 @@
     replaceAsk: function (n) { return "用这个文件（" + n + " 个城市）替换你所有的评分？"; },
     unsaved: "浏览器没能保存这次修改。请先用「保存副本」下载一份。",
     pdf: "导出 PDF", exportK: "保存副本", importK: "恢复副本", pdfMade: function (d) { return "导出于 " + d; },
-    pdfCols: ["#", "城市", "国家或地区", "得分 /10", "美食 /4", "活动 /3", "氛围 /3", "季节", "到访"],
+    pdfCols: ["#", "城市", "国家或地区", "得分 /10", "美食 /3", "氛围 /3", "活动 /2", "想住 /2", "季节", "到访"],
     zoomTouch: "用两根手指移动地图", zoomWin: "按住 Ctrl 滚动来缩放地图", zoomMac: "按住 ⌘ 滚动来缩放地图"
   } : {
     title: "City Ranking", ranked: "Ranked", add: "Add a city",
     count: function (n, c) { return n + (n === 1 ? " city · " : " cities · ") + c + (c === 1 ? " country" : " countries"); },
     none: "No cities ranked yet.", first: "Add your first city →", noneHere: "No cities rated here yet.",
-    legend: "Scores are out of 10: the three categories set the tier, your comparisons set the order inside it.",
+    legend: "Scores are out of 10: the four categories set the tier, your comparisons set the order inside it.",
     everywhere: "Everywhere", whereLabel: "Where",
     cont: { AF: "Africa", AN: "Antarctica", AS: "Asia", EU: "Europe", NA: "North America", OC: "Oceania", SA: "South America" },
     show: { list: "List", map: "Map" }, showLabel: "Show as", mapFailed: "The map didn't load.",
@@ -114,7 +121,7 @@
     byHand: "Not here? Add it by hand", handTitle: "Add a place by hand", handNote: "The list has every city of 15,000 people or more. A place added by hand won't be on the map.",
     cityName: "Name", region: "State, province or region", country: "Country", next: "Continue",
     rate: "Rate", back: "← Back", cancel: "Cancel", save: "Save", saveCompare: "Save and compare", optional: " (optional)",
-    scoreIt: "Score it", total: "Total", scoreNote: "The three add up to 10, and the total sets its tier. Then you compare it with your other cities in that tier.",
+    scoreIt: "Score it", total: "Total", scoreNote: "The four add up to 10, and the total sets its tier. Then you compare it with your other cities in that tier.",
     visited: "Visited", visitNote: "Month and year, or the full date. Been more than once? Add each visit.",
     addVisit: "+ Add another visit", removeVisit: "Remove this visit",
     dayK: "Day", monthK: "Month", yearK: "Year", seasonK: "Season", notes: "Notes",
@@ -123,6 +130,8 @@
     of: function (r, n) { return "#" + r + " of " + n; },
     addMore: "Add another →", edit: "Edit rating", recompare: "Compare again", remove: "Remove rating",
     removeAsk: function (n) { return "Remove your rating for " + n + "?"; },
+    openNote: function (n) { return n + (n === 1 ? " city still needs" : " cities still need") + " “Would you live there?”. Until you answer, it counts as Maybe."; },
+    openGo: "Answer →", openTxt: "Not answered yet, counts as Maybe",
     been: "Been to, can’t judge", beenNote: "It goes on your map and at the end of your list, with no score and no comparisons. You can rate it any time.",
     rateIt: "Rate it", editBeen: "Edit visits and notes", removeBeen: "Remove", removeBeenAsk: function (n) { return "Remove " + n + "?"; },
     beenCols: ["", "City", "Country", "Season", "Visited"],
@@ -130,7 +139,7 @@
     replaceAsk: function (n) { return "Replace every one of your ratings with the ones in this file (" + (n === 1 ? "1 city" : n + " cities") + ")?"; },
     unsaved: "This browser couldn't save that change. Use Save a copy to keep it.",
     pdf: "Export PDF", exportK: "Save a copy", importK: "Restore a copy", pdfMade: function (d) { return "Exported " + d; },
-    pdfCols: ["#", "City", "Country", "Score /10", "Food /4", "Activ. /3", "Atmos. /3", "Season", "Visited"],
+    pdfCols: ["#", "City", "Country", "Score /10", "Food /3", "Atmos. /3", "Activ. /2", "Live /2", "Season", "Visited"],
     zoomTouch: "Use two fingers to move the map", zoomWin: "Use Ctrl + scroll to zoom the map", zoomMac: "Use ⌘ + scroll to zoom the map"
   };
 
@@ -173,19 +182,22 @@
   function blank() {
     var o = {};
     for (var t = TOP; t >= BOTTOM; t--) o[t] = [];
-    return { kind: "city-ranking", v: 2, rated: {}, order: o, been: {} };
+    return { kind: "city-ranking", v: 3, rated: {}, order: o, been: {} };
   }
   function eachTier(fn) { for (var t = TOP; t >= BOTTOM; t--) fn(t); }
-  function whole(r) {
-    return AXES.every(function (ax) { return Number.isInteger(r[ax.k]) && r[ax.k] >= 1 && r[ax.k] <= ax.max; });
+  function scored(r, ax) { return Number.isInteger(r[ax.k]) && r[ax.k] >= 0 && r[ax.k] <= ax.max; }
+  function whole(r) { return AXES.every(function (ax) { return scored(r, ax) || (ax.k === OPEN && r[OPEN] === null); }); }
+  function isOpen(r) { return r[OPEN] === null; }
+  // The tier: the categories added up (null while one is missing; 0 is a tier).
+  function totalOf(r) {
+    return r && whole(r) ? AXES.reduce(function (n, ax) { return n + (r[ax.k] === null ? OPEN_AS : r[ax.k]); }, 0) : null;
   }
-  // The tier: the categories added up (0 while one is missing).
-  function totalOf(r) { return r && whole(r) ? AXES.reduce(function (n, ax) { return n + r[ax.k]; }, 0) : 0; }
-  // Site Ranking's decimalScore(): the tier for its best city, down to 0.9 less for its last.
+  // Site Ranking's decimalScore(): the tier for its best city, down to 0.9
+  // less for its last (never under 0: tier 0's cities all read 0.0).
   function scoreOf(st, id) {
     var t = totalOf(st.rated[id]), list = st.order[t] || [], i = list.indexOf(id);
     if (i < 0) return null;
-    return list.length === 1 ? t : t - Math.round(0.9 * i / (list.length - 1) * 10) / 10;
+    return list.length === 1 ? t : Math.max(0, t - Math.round(0.9 * i / (list.length - 1) * 10) / 10);
   }
   function recOf(st, id) {
     var has = Object.prototype.hasOwnProperty;
@@ -228,13 +240,17 @@
     return { name: c.name, region: s(c.region), country: s(c.country), cc: s(c.cc),
              cont: CONTS.indexOf(c.cont) >= 0 ? c.cont : "", lat: at ? c.lat : null, lng: at ? c.lng : null };
   }
-  // A city scored on the first day's categories, moved to the nearest words of
-  // today's: "Worth going for the food alone" (3) is "Food is the trip" (4) …
-  function fromV1(r) {
-    if (!r || r.a != null || r.m != null || !(r.f >= 1 && r.f <= 3) || !(r.e >= 1 && r.e <= 4)) return r;
-    var c = {};
+  // A city scored on earlier categories, in the nearest of today's words. v 1
+  // to v 2: "Worth going for the food alone" (3) is "Food is the trip" (4) …
+  // v 2 to v 3: the same words one point lower, the new question left open.
+  // Counted as Maybe, that lowers every total by 2 alike, so the order holds.
+  function upgrade(r) {
+    if (!r || typeof r !== "object" || OPEN in r) return r;
+    var c = {}, first = "e" in r && !("m" in r);
     Object.keys(r).forEach(function (k) { if (k !== "t" && k !== "e") c[k] = r[k]; });
-    c.f = r.f + 1; c.a = r.t; c.m = Math.min(r.e, 3);
+    if (first) { c.f = r.f + 1; c.a = r.t; c.m = Math.min(r.e, 3); }
+    c.f--; c.a--; c.m--;
+    c[OPEN] = null;
     return c;
   }
   function cleanRec(r) {
@@ -248,7 +264,7 @@
     var st = blank(), seq = [];
     if (!raw || typeof raw !== "object" || !raw.rated || typeof raw.rated !== "object") return st;
     Object.keys(raw.rated).forEach(function (id) {
-      var r = fromV1(raw.rated[id]), c = cleanRec(r);
+      var r = upgrade(raw.rated[id]), c = cleanRec(r);
       if (!c || !whole(r) || !/^[gx]/.test(id)) return;
       AXES.forEach(function (ax) { c[ax.k] = r[ax.k]; });
       st.rated[id] = c;
@@ -268,7 +284,11 @@
   }
 
   function load() {
-    try { store = clean(JSON.parse(localStorage.getItem(KEY) || "null")); } catch (e) { store = blank(); }
+    try {
+      var txt = localStorage.getItem(KEY), raw = JSON.parse(txt || "null");
+      if (raw && raw.v < 3 && localStorage.getItem(BEFORE) === null) localStorage.setItem(BEFORE, txt);
+      store = clean(raw);
+    } catch (e) { store = blank(); }
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { flash(L.unsaved, 9000); }
@@ -371,12 +391,13 @@
     drawRanked(store);
   }
 
+  function points(r, ax) { return r[ax.k] === null ? "?" : String(r[ax.k]); }
   function scoreLine(r) {
     var line = el("span", "pk-scores");
     AXES.forEach(function (ax) {
       var s = el("span", "pk-score");
       s.appendChild(el("span", "pk-score-k", axisName(ax)));
-      s.appendChild(el("span", "pk-score-v", String(r[ax.k])));
+      s.appendChild(el("span", "pk-score-v", points(r, ax)));
       line.appendChild(s);
     });
     return line;
@@ -393,6 +414,15 @@
     return li;
   }
 
+  // Cities without the newest question's answer, and a way to the next one
+  // (id: the city whose page this is, first if it is one of them).
+  function openLine(st, id) {
+    var open = rankedList(st).filter(function (x) { return isOpen(st.rated[x]); });
+    if (!open.length) return;
+    var p = el("p", "ck-open", L.openNote(open.length) + " ");
+    p.appendChild(button("pk-quiet", L.openGo, function () { go({ view: "rate", id: open.indexOf(id) >= 0 ? id : open[0] }); }));
+    view.appendChild(p);
+  }
   function drawRanked(st) {
     var ids = rankedList(st), been = beenList(st);
     if (!ids.length && !been.length) {
@@ -407,6 +437,7 @@
     var shown = ids.filter(here);
     been = been.filter(here);
     if (show === "map") return mapView(st, shown.concat(been));
+    openLine(st);
     if (shown.length || !been.length) view.appendChild(el("p", "pk-note pk-lead", shown.length ? L.legend : L.noneHere));
     var rank = 0;
     function section(name, list, row) {
@@ -562,7 +593,7 @@
   function drawRate() {
     var id = state.id, old = store.rated[id], had = recOf(store, id), from = state.draft || had || {}, city = had ? had.city : state.city;
     var r = { season: from.season || "" }, skip = !!state.skip;
-    AXES.forEach(function (ax) { r[ax.k] = from[ax.k] || 0; });
+    AXES.forEach(function (ax) { r[ax.k] = scored(from, ax) ? from[ax.k] : null; });
     function leave() { go(had ? { view: "detail", id: id } : { view: "add" }); }
     view.appendChild(head(city, leave));
     var hd = el("div", "pk-scores-head"), tot = el("p", "pk-total");
@@ -575,32 +606,33 @@
     view.appendChild(axes);
     var saveB = button("pk-primary", L.save, submit);
     // Only a new total (or a new city) needs a place among its tier's others.
+    function total() { return AXES.every(function (ax) { return scored(r, ax); }) ? totalOf(r) : null; }
     function asks() {
-      var t = skip ? 0 : totalOf(r);
-      return t && !(old && totalOf(old) === t) ? store.order[t].filter(function (x) { return x !== id; }).length : 0;
+      var t = skip ? null : total();
+      return t !== null && !(old && totalOf(old) === t) ? store.order[t].filter(function (x) { return x !== id; }).length : 0;
     }
     function sync() {
-      var t = totalOf(r);
+      var t = total();
       hd.hidden = skip;
-      tot.textContent = L.total + "  " + (t || "—") + " / " + TOP;
+      tot.textContent = L.total + "  " + (t === null ? "—" : t) + " / " + TOP;
       note.textContent = skip ? L.beenNote : L.scoreNote;
       axes.hidden = skip;
       skipB.setAttribute("aria-pressed", String(skip));
-      saveB.disabled = !skip && !t;
+      saveB.disabled = !skip && t === null;
       saveB.textContent = asks() ? L.saveCompare : L.save;
     }
     AXES.forEach(function (ax) {
       var f = el("fieldset", "pk-axis"), row = el("div", "pk-pick"), says = el("ol", "ck-says"), btns = [];
-      f.appendChild(el("legend", null, axisName(ax)));
+      f.appendChild(el("legend", null, ax.ask || axisName(ax)));
       function mark() {
         btns.forEach(function (b, i) {
-          b.setAttribute("aria-pressed", String(r[ax.k] === i + 1));
-          says.children[i].classList.toggle("is-on", r[ax.k] === i + 1);
+          b.setAttribute("aria-pressed", String(r[ax.k] === i));
+          says.children[i].classList.toggle("is-on", r[ax.k] === i);
         });
       }
       ax.say.forEach(function (s, i) {
-        var b = button(null, String(i + 1), function () { r[ax.k] = i + 1; mark(); sync(); });
-        b.setAttribute("aria-label", axisName(ax) + " " + (i + 1) + ": " + s);
+        var b = button(null, String(i), function () { r[ax.k] = i; mark(); sync(); });
+        b.setAttribute("aria-label", (ax.ask || axisName(ax)) + " " + i + ": " + s);
         btns.push(b);
         row.appendChild(b);
         says.appendChild(el("li", null, s));
@@ -648,8 +680,8 @@
     // Saved at once, last in its tier; the comparisons then move it to its
     // place, so leaving half-way loses nothing.
     function submit() {
-      var was = snapshot(id), compare = asks(), t = totalOf(r);
-      if (!skip && !t) return;
+      var was = snapshot(id), compare = asks(), t = total();
+      if (!skip && t === null) return;
       var rec = { city: city, season: r.season, notes: notes.value.trim(),
                   visits: cleanVisits([].map.call(vrows.children, function (x) { return x.read(); })) };
       if (skip) {
@@ -778,12 +810,13 @@
       row.appendChild(el("span", "pk-axis-txt", txt));
       box.appendChild(row);
     }
-    if (!been) AXES.forEach(function (ax) { line(axisName(ax), r[ax.k] + " / " + ax.max, ax.say[r[ax.k] - 1]); });
+    if (!been) AXES.forEach(function (ax) { line(axisName(ax), points(r, ax) + " / " + ax.max, r[ax.k] === null ? L.openTxt : ax.say[r[ax.k]]); });
     if (!been) line(L.total, t + " / " + TOP, L.tier(t) + " · " + L.of(store.order[t].indexOf(id) + 1, store.order[t].length));
     if (r.season) line(L.seasonK, null, L.season[r.season]);
     if (r.visits.length) line(L.visited, null, visitsText(r, " · "));
     if (r.notes) box.appendChild(el("p", "pk-notes", r.notes));
     view.appendChild(box);
+    openLine(store, id);
     var acts = el("p", "pk-actions");
     acts.appendChild(button("pk-primary", L.addMore, function () { query = ""; go({ view: "add" }); }));
     acts.appendChild(button("pk-quiet", been ? L.rateIt : L.edit, function () { go({ view: "rate", id: id }); }));
@@ -803,7 +836,7 @@
   // ---- the map --------------------------------------------------------------
   // The parks page's map (parks.js): MapLibre on OpenFreeMap's tiles in the
   // landing's colours, kept across redraws, loaded on first use. A pin's colour
-  // is the city's score, 10 green through amber to 3 red; grey for "can't judge".
+  // is the city's score, 10 green through amber to 0 red; grey for "can't judge".
 
   var ML = "https://cdn.jsdelivr.net/npm/maplibre-gl@6.11.2/dist/maplibre-gl";
   var mlLoad = null, map = null, mapReady = false, mapFailed = false, mapBox = null, mapEl = null, pins = [], mapWant = null;
@@ -1032,9 +1065,9 @@
       page.appendChild(tb);
     }
     eachTier(function (t) {
-      table(L.tier(t), L.pdfCols, store.order[t].filter(here), null, function (i) { return i > 2 && i < 7; }, function (r, id) {
+      table(L.tier(t), L.pdfCols, store.order[t].filter(here), null, function (i) { return i > 2 && i < 8; }, function (r, id) {
         rank++;
-        return [String(rank), r.city.name, placeText(r.city), fmt(scoreOf(store, id))].concat(AXES.map(function (ax) { return String(r[ax.k]); }));
+        return [String(rank), r.city.name, placeText(r.city), fmt(scoreOf(store, id))].concat(AXES.map(function (ax) { return points(r, ax); }));
       });
     });
     table(L.been, L.beenCols, been, "ck-been", function () { return false; }, function (r) { return ["", r.city.name, placeText(r.city)]; });

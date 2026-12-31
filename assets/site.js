@@ -240,7 +240,7 @@
     "projects.parkranking.kicker": "网页应用 · 2026", "projects.parkranking.status": "建设中", "projects.parkranking.note": "无需密码",
     "projects.parkranking.blurb": "一个我和朋友们共享的美国和加拿大国家公园排名，做法与 Site Ranking 相同。每个去过的公园，先说喜不喜欢，再像 Beli 那样和自己评过的公园一一比较排出先后，还可以按风景、活动和野生动物分项打分。我们能看到彼此的排名，以及每个人给每个公园的分数。",
     "projects.cityranking.kicker": "网页应用 · 2026", "projects.cityranking.status": "建设中", "projects.cityranking.note": "无需密码",
-    "projects.cityranking.blurb": "一个给自己去过的城市排名的工具，是 Site Ranking 的姊妹篇。每个城市先按美食、活动和氛围打分，总分满分 10，决定它在哪一档；然后和同档的城市两两比较，排出先后。可以搜索三万多个城市，排名能以列表或地图查看。",
+    "projects.cityranking.blurb": "一个给自己去过的城市排名的工具，是 Site Ranking 的姊妹篇。每个城市先按美食、氛围、活动和想不想住在那里打分，总分满分 10，决定它在哪一档；然后和同档的城市两两比较，排出先后。可以搜索三万多个城市，排名能以列表或地图查看。",
     "projects.ebird.status": "建设中", "projects.shootplanner.status": "建设中",
     "projects.retreatfinder.status": "建设中", "projects.siteranking.status": "建设中",
     "projects.ebird.note": "无需密码", "projects.shootplanner.note": "需要密码",
