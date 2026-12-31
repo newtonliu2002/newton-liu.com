@@ -1743,9 +1743,13 @@ after National Park Ranking.
 - **The logic is Site Ranking's original one** (eBird Explorer before its
   028c976, 2026-11-06; the live Site Ranking now compares first, as the parks
   page does. Don't "align" this page with it):
-  1. **Categories first**: food 1–3, things to see 1–3, experience 1–4
-     (`AXES` in cities.js; the names, points and wording are my draft on his
-     3 + 3 + 4). Their total, 3–10, is the city's **tier**.
+  1. **Categories first** (`AXES` in cities.js). The categories, points and
+     words are **his**, 2026-12-30; keep his bluntness: food 1 garbage,
+     2 fine, 3 good, 4 food is the trip; activities 1 boring, 2 some stuff,
+     3 very fun; atmosphere 1 disgusting, 2 nothing to note, 3 actually
+     pleasant (the Chinese is my translation). Their total, 3–10, is the
+     city's **tier**. The first day's draft (food 3, things to see 3,
+     experience 4; data `v: 1`) is carried over by `fromV1()`.
   2. **Then pairwise**, only against cities of the same tier, by halving.
      Which side the new city is on is random, as there. "Too close to call"
      puts it just above the one shown (Site Ranking's current rule).

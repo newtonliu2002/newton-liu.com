@@ -4,8 +4,8 @@
    categorical scores first then rank pair-wised".
 
    Rating a city:
-   1. Score it: food 1–3, things to see 1–3, experience 1–4. The total, 3 to
-      10, is its tier (Site Ranking's quality 3 + number 3 + experience 4).
+   1. Score it: food 1–4, activities 1–3, atmosphere 1–3. The total, 3 to
+      10, is its tier (as Site Ranking's three categories add up to 10).
    2. "Which did you like more?" places it among the cities of the same tier
       by halving the tier (Beli-style), so a tier of 8 takes at most 4
       questions. A tier with no other city needs none.
@@ -23,12 +23,14 @@
    name, country and coordinates, and the lists draw whatever ranking they
    are given (`st`), so one ranking per person can come from a server later.
 
-   A ranking: { kind: "city-ranking", v: 1,
-                rated: { id: { f, t (1–3), e (1–4), visits ["YYYY-MM(-DD)"],
+   A ranking: { kind: "city-ranking", v: 2,
+                rated: { id: { f (1–4), a, m (1–3), visits ["YYYY-MM(-DD)"],
                                season, notes, city: { name, region, country, cc,
                                cont, lat, lng } } },
                 order: { "10": [id, …best first], … "3": [] } }
    ids: "g<GeoNames id>", or "x-…" for a place added by hand.
+   v 1, the page's first day, had f, t (things to see) and e (experience,
+   1–4): fromV1() carries those cities over.
    ========================================================================== */
 
 (function () {
@@ -43,18 +45,19 @@
   var SEASONS = ["spring", "summer", "fall", "winter"];
   var CONTS = ["AF", "AN", "AS", "EU", "NA", "OC", "SA"];
 
-  // The categories. Their most points must add up to TOP. Changing them (or
+  // The categories, their points and the words are Newton's (2026-12-30).
+  // Their most points must add up to TOP. Changing them (or
   // their points) moves rated cities to other tiers: clean() re-files them.
   var AXES = [
-    { k: "f", max: 3, en: "Food", zh: "美食", say: ZH ?
-      ["没什么好吃的", "不错，有几顿好的", "值得专门为吃而来"] :
-      ["Nothing much", "Good, with a few memorable meals", "Worth going for the food alone"] },
-    { k: "t", max: 3, en: "Things to see", zh: "看点", say: ZH ?
-      ["半天就看完了", "够玩一两天", "多到看不完"] :
-      ["Seen in half a day", "Enough for a day or two", "More than one trip can hold"] },
-    { k: "e", max: 4, en: "Experience", zh: "体验", say: ZH ?
-      ["差（不舒服、不安全、出行很难）", "一般，还行", "愉快（氛围好，出行方便）", "非常棒（难忘，有特别之处）"] :
-      ["Bad (unpleasant, sketchy, hard to get around)", "Neutral, functional", "Pleasant (nice atmosphere, easy to get around)", "Spectacular (memorable, something special)"] }
+    { k: "f", max: 4, en: "Food", zh: "美食", say: ZH ?
+      ["难吃", "还行", "好吃", "就是为吃来的"] :
+      ["Garbage", "Fine", "Good", "Food is the trip"] },
+    { k: "a", max: 3, en: "Activities", zh: "活动", say: ZH ?
+      ["无聊", "有点东西", "很好玩"] :
+      ["Boring", "Some stuff", "Very fun"] },
+    { k: "m", max: 3, en: "Atmosphere", zh: "氛围", say: ZH ?
+      ["恶心", "没什么特别", "真的挺舒服"] :
+      ["Disgusting", "Nothing to note", "Actually pleasant"] }
   ];
 
   var L = ZH ? {
@@ -85,7 +88,7 @@
     replaceAsk: function (n) { return "用这个文件（" + n + " 个城市）替换你所有的评分？"; },
     unsaved: "浏览器没能保存这次修改。请先用「保存副本」下载一份。",
     pdf: "导出 PDF", exportK: "保存副本", importK: "恢复副本", pdfMade: function (d) { return "导出于 " + d; },
-    pdfCols: ["#", "城市", "国家或地区", "得分 /10", "美食 /3", "看点 /3", "体验 /4", "季节", "到访"],
+    pdfCols: ["#", "城市", "国家或地区", "得分 /10", "美食 /4", "活动 /3", "氛围 /3", "季节", "到访"],
     zoomTouch: "用两根手指移动地图", zoomWin: "按住 Ctrl 滚动来缩放地图", zoomMac: "按住 ⌘ 滚动来缩放地图"
   } : {
     title: "City Ranking", ranked: "Ranked", add: "Add a city",
@@ -117,7 +120,7 @@
     replaceAsk: function (n) { return "Replace every one of your ratings with the ones in this file (" + (n === 1 ? "1 city" : n + " cities") + ")?"; },
     unsaved: "This browser couldn't save that change. Use Save a copy to keep it.",
     pdf: "Export PDF", exportK: "Save a copy", importK: "Restore a copy", pdfMade: function (d) { return "Exported " + d; },
-    pdfCols: ["#", "City", "Country", "Score /10", "Food /3", "To see /3", "Exp. /4", "Season", "Visited"],
+    pdfCols: ["#", "City", "Country", "Score /10", "Food /4", "Activ. /3", "Atmos. /3", "Season", "Visited"],
     zoomTouch: "Use two fingers to move the map", zoomWin: "Use Ctrl + scroll to zoom the map", zoomMac: "Use ⌘ + scroll to zoom the map"
   };
 
@@ -160,7 +163,7 @@
   function blank() {
     var o = {};
     for (var t = TOP; t >= BOTTOM; t--) o[t] = [];
-    return { kind: "city-ranking", v: 1, rated: {}, order: o };
+    return { kind: "city-ranking", v: 2, rated: {}, order: o };
   }
   function eachTier(fn) { for (var t = TOP; t >= BOTTOM; t--) fn(t); }
   function whole(r) {
@@ -207,13 +210,22 @@
     return { name: c.name, region: s(c.region), country: s(c.country), cc: s(c.cc),
              cont: CONTS.indexOf(c.cont) >= 0 ? c.cont : "", lat: at ? c.lat : null, lng: at ? c.lng : null };
   }
+  // A city scored on the first day's categories, moved to the nearest words of
+  // today's: "Worth going for the food alone" (3) is "Food is the trip" (4) …
+  function fromV1(r) {
+    if (!r || r.a != null || r.m != null || !(r.f >= 1 && r.f <= 3) || !(r.e >= 1 && r.e <= 4)) return r;
+    var c = {};
+    Object.keys(r).forEach(function (k) { if (k !== "t" && k !== "e") c[k] = r[k]; });
+    c.f = r.f + 1; c.a = r.t; c.m = Math.min(r.e, 3);
+    return c;
+  }
   // A ranking made whole: every rated city complete and in the tier its scores
   // add up to, once, in the order it was in; nothing listed that isn't rated.
   function clean(raw) {
     var st = blank(), seq = [];
     if (!raw || typeof raw !== "object" || !raw.rated || typeof raw.rated !== "object") return st;
     Object.keys(raw.rated).forEach(function (id) {
-      var r = raw.rated[id], city = r && cleanCity(r.city);
+      var r = fromV1(raw.rated[id]), city = r && cleanCity(r.city);
       if (!city || !whole(r) || !/^[gx]/.test(id)) return;
       var c = { city: city, visits: cleanVisits(r.visits), notes: typeof r.notes === "string" ? r.notes : "",
                 season: SEASONS.indexOf(r.season) >= 0 ? r.season : "" };
