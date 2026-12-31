@@ -1511,6 +1511,12 @@ redone for trips, public (his pick).
   Flamingo (his ask). Its road is HAND-BUILT (not route.py, see `_note`):
   a Miami – Florida City trunk with out-and-back branches to Flamingo,
   Biscayne and Long Key (his ask, "too messy"); never rerun route.py on it.
+  Dec 21–30 Baja California (his line and his eBird trip report,
+  2026-12-30): Irvine – San Diego – Tecate – San Felipe – Guerrero Negro –
+  Loreto – La Paz – Cabo San Lucas and back, home by Ensenada and Tijuana;
+  one pin a place, dates from the report. The road home runs through San
+  Felipe (a Dec 29 checklist), then Highway 3. Hand-joined legs (`_note`;
+  route.py now keeps a `_note`). It will be a photo collection: wait for his photos.
   **Pins:** while a trip
   is lit or chosen, the other trips' pins hide (showPins, `.is-away`; his
   ask 2026-11-20); pointing at a pin leaves them as they are.

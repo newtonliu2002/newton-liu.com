@@ -96,7 +96,9 @@ def dump(doc):
         rows = [path[i:i + 6] for i in range(0, len(path), 6)]
         out.append('      "path": [')
         out.append(',\n'.join('        ' + ', '.join('[{:.3f}, {:.3f}]'.format(*p) for p in row) for row in rows))
-        out.append('      ]')
+        out.append('      ]' + (',' if r.get("_note") else ''))
+        if r.get("_note"):
+            out.append('      "_note": ' + json.dumps(r["_note"], ensure_ascii=False))
         out.append('    }' + (',' if n < len(slugs) - 1 else ''))
     out += ['  }', '}']
     return '\n'.join(out) + '\n'

@@ -246,6 +246,26 @@
     { "name": "Biscayne National Park", "lat": 25.4824, "lng": -80.2083 },
     { "name": "Long Key State Park", "lat": 24.8148, "lng": -80.8232 }
    ]
+  },
+  {
+   "id": "baja-california-2026-12-21",
+   "name": "Baja California",
+   "where": "Drive: Irvine – San Diego – Tecate – San Felipe – Guerrero Negro – Loreto – La Paz – Cabo San Lucas – La Paz – Guerrero Negro – Ensenada – Tijuana – San Diego – Irvine",
+   "start": "2026-12-21",
+   "end": "2026-12-30",
+   "route": "baja-california-2026-12-21",
+   "stops": [
+    { "name": "Irvine", "lat": 33.6846, "lng": -117.8265, "date": "2026-12-21" },
+    { "name": "San Diego", "lat": 32.7157, "lng": -117.1611 },
+    { "name": "Tecate", "lat": 32.5766, "lng": -116.6275, "date": "2026-12-21" },
+    { "name": "San Felipe", "lat": 31.0236, "lng": -114.8375, "date": "2026-12-21" },
+    { "name": "Guerrero Negro", "lat": 27.968, "lng": -114.03 },
+    { "name": "Loreto", "lat": 26.0118, "lng": -111.3478, "date": "2026-12-22" },
+    { "name": "La Paz", "lat": 24.1426, "lng": -110.3128, "date": "2026-12-23" },
+    { "name": "Cabo San Lucas", "lat": 22.8905, "lng": -109.9167, "date": "2026-12-25" },
+    { "name": "Ensenada", "lat": 31.8667, "lng": -116.5964 },
+    { "name": "Tijuana", "lat": 32.5149, "lng": -117.0382 }
+   ]
   }
  ]
 }
