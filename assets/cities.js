@@ -27,7 +27,11 @@
                 rated: { id: { f (1–4), a, m (1–3), visits ["YYYY-MM(-DD)"],
                                season, notes, city: { name, region, country, cc,
                                cont, lat, lng } } },
-                order: { "10": [id, …best first], … "3": [] } }
+                order: { "10": [id, …best first], … "3": [] },
+                been: { id: { visits, season, notes, city } } }
+   been: "Been to, can't judge" (Newton, 2026-12-30): on the map and at the
+   end of the list, with no score, tier or comparisons, until it is rated.
+   An id is in rated or in been, never both; recOf() finds it in either.
    ids: "g<GeoNames id>", or "x-…" for a place added by hand.
    v 1, the page's first day, had f, t (things to see) and e (experience,
    1–4): fromV1() carries those cities over.
@@ -84,6 +88,9 @@
     of: function (r, n) { return "第 " + r + " 名，共 " + n + " 个"; },
     addMore: "再添加一个 →", edit: "修改评分", recompare: "重新比较", remove: "删除评分",
     removeAsk: function (n) { return "删除你对" + n + "的评分？"; },
+    been: "去过，没法评", beenNote: "会显示在地图和列表上，没有分数，也不参加比较。以后随时可以评分。",
+    rateIt: "给它评分", editBeen: "修改到访时间和备注", removeBeen: "删除", removeBeenAsk: function (n) { return "删除" + n + "？"; },
+    beenCols: ["", "城市", "国家或地区", "季节", "到访"],
     saved: "已保存副本。", restored: "已恢复。", badFile: "这个文件不是城市排名的副本。",
     replaceAsk: function (n) { return "用这个文件（" + n + " 个城市）替换你所有的评分？"; },
     unsaved: "浏览器没能保存这次修改。请先用「保存副本」下载一份。",
@@ -116,6 +123,9 @@
     of: function (r, n) { return "#" + r + " of " + n; },
     addMore: "Add another →", edit: "Edit rating", recompare: "Compare again", remove: "Remove rating",
     removeAsk: function (n) { return "Remove your rating for " + n + "?"; },
+    been: "Been to, can’t judge", beenNote: "It goes on your map and at the end of your list, with no score and no comparisons. You can rate it any time.",
+    rateIt: "Rate it", editBeen: "Edit visits and notes", removeBeen: "Remove", removeBeenAsk: function (n) { return "Remove " + n + "?"; },
+    beenCols: ["", "City", "Country", "Season", "Visited"],
     saved: "Copy saved.", restored: "Restored.", badFile: "That file isn't a copy of a city ranking.",
     replaceAsk: function (n) { return "Replace every one of your ratings with the ones in this file (" + (n === 1 ? "1 city" : n + " cities") + ")?"; },
     unsaved: "This browser couldn't save that change. Use Save a copy to keep it.",
@@ -163,7 +173,7 @@
   function blank() {
     var o = {};
     for (var t = TOP; t >= BOTTOM; t--) o[t] = [];
-    return { kind: "city-ranking", v: 2, rated: {}, order: o };
+    return { kind: "city-ranking", v: 2, rated: {}, order: o, been: {} };
   }
   function eachTier(fn) { for (var t = TOP; t >= BOTTOM; t--) fn(t); }
   function whole(r) {
@@ -177,6 +187,14 @@
     if (i < 0) return null;
     return list.length === 1 ? t : t - Math.round(0.9 * i / (list.length - 1) * 10) / 10;
   }
+  function recOf(st, id) {
+    var has = Object.prototype.hasOwnProperty;
+    return has.call(st.rated, id) ? st.rated[id] : has.call(st.been, id) ? st.been[id] : null;
+  }
+  function beenList(st) {
+    return Object.keys(st.been).sort(function (a, b) { return st.been[a].city.name.localeCompare(st.been[b].city.name); });
+  }
+  function allIds(st) { return Object.keys(st.rated).concat(Object.keys(st.been)); }
   function fmt(x) { return x == null ? "—" : x.toFixed(1); }
   function rankedList(st) {
     var out = [];
@@ -219,18 +237,25 @@
     c.f = r.f + 1; c.a = r.t; c.m = Math.min(r.e, 3);
     return c;
   }
+  function cleanRec(r) {
+    var city = r && cleanCity(r.city);
+    return city && { city: city, visits: cleanVisits(r.visits), notes: typeof r.notes === "string" ? r.notes : "",
+                     season: SEASONS.indexOf(r.season) >= 0 ? r.season : "" };
+  }
   // A ranking made whole: every rated city complete and in the tier its scores
   // add up to, once, in the order it was in; nothing listed that isn't rated.
   function clean(raw) {
     var st = blank(), seq = [];
     if (!raw || typeof raw !== "object" || !raw.rated || typeof raw.rated !== "object") return st;
     Object.keys(raw.rated).forEach(function (id) {
-      var r = fromV1(raw.rated[id]), city = r && cleanCity(r.city);
-      if (!city || !whole(r) || !/^[gx]/.test(id)) return;
-      var c = { city: city, visits: cleanVisits(r.visits), notes: typeof r.notes === "string" ? r.notes : "",
-                season: SEASONS.indexOf(r.season) >= 0 ? r.season : "" };
+      var r = fromV1(raw.rated[id]), c = cleanRec(r);
+      if (!c || !whole(r) || !/^[gx]/.test(id)) return;
       AXES.forEach(function (ax) { c[ax.k] = r[ax.k]; });
       st.rated[id] = c;
+    });
+    if (raw.been && typeof raw.been === "object") Object.keys(raw.been).forEach(function (id) {
+      var c = cleanRec(raw.been[id]);
+      if (c && /^[gx]/.test(id) && !recOf(st, id)) st.been[id] = c;
     });
     eachTier(function (t) { if (raw.order && Array.isArray(raw.order[t])) seq = seq.concat(raw.order[t]); });
     var placed = {};
@@ -254,10 +279,11 @@
       if (i >= 0) store.order[t].splice(i, 1);
     });
   }
-  // A city's rating and place, so Back can put them back (rec null: it had none).
+  // A city's rating and place, so Back can put them back (rec null: it had
+  // none; been: it was one of the "can't judge").
   function snapshot(id) {
     var r = store.rated[id];
-    if (!r) return { rec: null };
+    if (!r) return { rec: null, been: store.been[id] || null };
     var t = totalOf(r);
     return { rec: JSON.parse(JSON.stringify(r)), tier: t, at: store.order[t].indexOf(id) };
   }
@@ -266,7 +292,10 @@
     if (was.rec) {
       store.rated[id] = was.rec;
       store.order[was.tier].splice(was.at, 0, id);
-    } else delete store.rated[id];
+    } else {
+      delete store.rated[id];
+      if (was.been) store.been[id] = was.been;
+    }
     save();
   }
 
@@ -274,15 +303,15 @@
 
   var where = getPref(WHERE, "all"), show = getPref(SHOW, "list") === "map" ? "map" : "list";
   function here(id) {
-    var c = store.rated[id] && store.rated[id].city;
+    var r = recOf(store, id), c = r && r.city;
     return !!c && (where === "all" || where === "c:" + c.cont || where === "n:" + c.cc);
   }
-  // Continents and countries with a rated city. Only hides cities from the
+  // Continents and countries with a city of theirs. Only hides cities from the
   // list, the map and the PDF: tiers, comparisons and scores stay over them all.
   function whereBar(st) {
     var conts = {}, found = where === "all";
-    Object.keys(st.rated).forEach(function (id) {
-      var c = st.rated[id].city, k = c.cont || "";
+    allIds(st).forEach(function (id) {
+      var c = recOf(st, id).city, k = c.cont || "";
       (conts[k] = conts[k] || {})[c.cc] = c.country;
       if (where === "c:" + c.cont || where === "n:" + c.cc) found = true;
     });
@@ -325,20 +354,20 @@
     if (window.scrollY > top) window.scrollTo(0, Math.max(0, top));
   }
   function draw() {
-    var ids = Object.keys(store.rated), lands = {};
-    ids.forEach(function (id) { lands[store.rated[id].city.country] = 1; });
+    var ids = allIds(store), lands = {};
+    ids.forEach(function (id) { lands[recOf(store, id).city.country] = 1; });
     countEl.textContent = ids.length ? L.count(ids.length, Object.keys(lands).length) : "";
     backupBox.querySelector('[data-act="pdf"]').hidden = backupBox.querySelector('[data-act="export"]').hidden = !ids.length;
     // Add a city is lit while a new one is being found, scored or placed.
-    var on = state.view === "add" || state.view === "hand" || (state.view === "rate" && !store.rated[state.id]) ||
-      (state.view === "compare" && !state.was.rec) ? "add" : "ranked";
+    var on = state.view === "add" || state.view === "hand" || (state.view === "rate" && !recOf(store, state.id)) ||
+      (state.view === "compare" && !state.was.rec && !state.was.been) ? "add" : "ranked";
     tabs.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-view") === on)); });
     view.textContent = "";
     if (state.view === "add") return drawAdd();
     if (state.view === "hand") return drawHand();
     if (state.view === "rate") return drawRate();
     if (state.view === "compare") return drawCompare();
-    if (state.view === "detail" && store.rated[state.id]) return drawDetail();
+    if (state.view === "detail" && recOf(store, state.id)) return drawDetail();
     drawRanked(store);
   }
 
@@ -365,8 +394,8 @@
   }
 
   function drawRanked(st) {
-    var ids = rankedList(st);
-    if (!ids.length) {
+    var ids = rankedList(st), been = beenList(st);
+    if (!ids.length && !been.length) {
       view.appendChild(el("p", "pk-note pk-lead", L.none));
       view.appendChild(button("pk-primary", L.first, function () { go({ view: "add" }); }));
       return;
@@ -376,25 +405,27 @@
     bars.appendChild(showBar());
     view.appendChild(bars);
     var shown = ids.filter(here);
-    if (show === "map") return mapView(st, shown);
-    view.appendChild(el("p", "pk-note pk-lead", shown.length ? L.legend : L.noneHere));
+    been = been.filter(here);
+    if (show === "map") return mapView(st, shown.concat(been));
+    if (shown.length || !been.length) view.appendChild(el("p", "pk-note pk-lead", shown.length ? L.legend : L.noneHere));
     var rank = 0;
-    eachTier(function (t) {
-      var list = st.order[t].filter(here);
+    function section(name, list, row) {
       if (!list.length) return;
-      var sec = el("section", "pk-tier"), hd = el("h2", "pk-tier-head");
-      hd.appendChild(el("span", "pk-tier-n", L.tier(t)));
+      var sec = el("section", "pk-tier"), hd = el("h2", "pk-tier-head"), ol = el("ol", "pk-list");
+      hd.appendChild(el("span", "pk-tier-n", name));
       hd.appendChild(el("span", null, L.nCities(list.length)));
       sec.appendChild(hd);
-      var ol = el("ol", "pk-list");
-      list.forEach(function (id) {
-        rank++;
-        ol.appendChild(cityRow(st.rated[id].city, [scoreLine(st.rated[id]), el("span", "pk-sum", fmt(scoreOf(st, id)))],
-          function () { go({ view: "detail", id: id }); }, rank));
-      });
+      list.forEach(function (id) { ol.appendChild(row(id, function () { go({ view: "detail", id: id }); })); });
       sec.appendChild(ol);
       view.appendChild(sec);
+    }
+    eachTier(function (t) {
+      section(L.tier(t), st.order[t].filter(here), function (id, open) {
+        rank++;
+        return cityRow(st.rated[id].city, [scoreLine(st.rated[id]), el("span", "pk-sum", fmt(scoreOf(st, id)))], open, rank);
+      });
     });
+    section(L.been, been, function (id, open) { return cityRow(st.been[id].city, [], open, ""); });
   }
 
   // ---- finding a city ------------------------------------------------------------
@@ -465,8 +496,8 @@
       note.textContent = !hits.length ? L.nothing : hits.length > CAP ? L.more(CAP) : "";
       ul.hidden = !hits.length;
       hits.slice(0, CAP).forEach(function (c) {
-        var mine = store.rated[c.id];
-        ul.appendChild(cityRow(c.city, [el("span", "pk-go", (mine ? fmt(scoreOf(store, c.id)) : L.rate) + " →")], function () {
+        var mine = recOf(store, c.id);
+        ul.appendChild(cityRow(c.city, [el("span", "pk-go", (store.rated[c.id] ? fmt(scoreOf(store, c.id)) : mine ? L.been : L.rate) + " →")], function () {
           go(mine ? { view: "detail", id: c.id } : { view: "rate", id: c.id, city: c.city });
         }));
       });
@@ -509,7 +540,7 @@
       var n = name.value.trim(), cc = land.value;
       if (!n || !cc) return;
       var id = "x-" + (cc + " " + region.value + " " + n).toLowerCase().trim().replace(/\s+/g, "-");
-      if (store.rated[id]) { go({ view: "detail", id: id }); return; }
+      if (recOf(store, id)) { go({ view: "detail", id: id }); return; }
       go({ view: "rate", id: id, city: { name: n, region: region.value.trim(), country: world.countries[cc][0], cc: cc,
                                          cont: world.countries[cc][1], lat: null, lng: null } });
     });
@@ -526,29 +557,36 @@
     return h;
   }
 
-  // state: { id, city, draft? }. draft: what was filled in, when Back returns
-  // here from the first comparison.
+  // state: { id, city, draft?, skip? }. draft: what was filled in, when Back
+  // returns here from the first comparison. skip: open with "can't judge" on.
   function drawRate() {
-    var id = state.id, old = store.rated[id], from = state.draft || old || {}, city = old ? old.city : state.city;
-    var r = { season: from.season || "" };
+    var id = state.id, old = store.rated[id], had = recOf(store, id), from = state.draft || had || {}, city = had ? had.city : state.city;
+    var r = { season: from.season || "" }, skip = !!state.skip;
     AXES.forEach(function (ax) { r[ax.k] = from[ax.k] || 0; });
-    function leave() { go(old ? { view: "detail", id: id } : { view: "add" }); }
+    function leave() { go(had ? { view: "detail", id: id } : { view: "add" }); }
     view.appendChild(head(city, leave));
     var hd = el("div", "pk-scores-head"), tot = el("p", "pk-total");
     hd.appendChild(el("h2", "pk-title pk-ask", L.scoreIt));
     hd.appendChild(tot);
     view.appendChild(hd);
-    view.appendChild(el("p", "pk-note pk-lead", L.scoreNote));
+    var note = el("p", "pk-note pk-lead"), axes = el("div"), skipB = button("pk-season ck-skip", L.been, function () { skip = !skip; sync(); });
+    view.appendChild(note);
+    view.appendChild(skipB);
+    view.appendChild(axes);
     var saveB = button("pk-primary", L.save, submit);
     // Only a new total (or a new city) needs a place among its tier's others.
     function asks() {
-      var t = totalOf(r);
+      var t = skip ? 0 : totalOf(r);
       return t && !(old && totalOf(old) === t) ? store.order[t].filter(function (x) { return x !== id; }).length : 0;
     }
     function sync() {
       var t = totalOf(r);
+      hd.hidden = skip;
       tot.textContent = L.total + "  " + (t || "—") + " / " + TOP;
-      saveB.disabled = !t;
+      note.textContent = skip ? L.beenNote : L.scoreNote;
+      axes.hidden = skip;
+      skipB.setAttribute("aria-pressed", String(skip));
+      saveB.disabled = !skip && !t;
       saveB.textContent = asks() ? L.saveCompare : L.save;
     }
     AXES.forEach(function (ax) {
@@ -570,7 +608,7 @@
       mark();
       f.appendChild(row);
       f.appendChild(says);
-      view.appendChild(f);
+      axes.appendChild(f);
     });
 
     var more = el("div", "pk-more");
@@ -611,10 +649,19 @@
     // place, so leaving half-way loses nothing.
     function submit() {
       var was = snapshot(id), compare = asks(), t = totalOf(r);
-      if (!t) return;
+      if (!skip && !t) return;
       var rec = { city: city, season: r.season, notes: notes.value.trim(),
                   visits: cleanVisits([].map.call(vrows.children, function (x) { return x.read(); })) };
+      if (skip) {
+        unplace(id);
+        delete store.rated[id];
+        store.been[id] = rec;
+        save();
+        go({ view: "detail", id: id });
+        return;
+      }
       AXES.forEach(function (ax) { rec[ax.k] = r[ax.k]; });
+      delete store.been[id];
       store.rated[id] = rec;
       if (!was.rec || was.tier !== t) { unplace(id); store.order[t].push(id); }
       save();
@@ -714,13 +761,16 @@
   // ---- a city's page -----------------------------------------------------------------
 
   function drawDetail() {
-    var id = state.id, r = store.rated[id], t = totalOf(r), list = rankedList(store);
+    var id = state.id, r = recOf(store, id), been = !store.rated[id], t = totalOf(r), list = rankedList(store);
     view.appendChild(head(r.city, function () { go({ view: "ranked" }); }));
     var box = el("div", "pk-detail"), big = el("p", "pk-big");
-    big.appendChild(el("span", "pk-big-n", fmt(scoreOf(store, id))));
-    big.appendChild(el("span", "pk-big-of", "/ " + TOP));
-    big.appendChild(el("span", "pk-big-rank", L.of(list.indexOf(id) + 1, list.length)));
-    box.appendChild(big);
+    if (been) box.appendChild(el("p", "ck-been-k", L.been));
+    else {
+      big.appendChild(el("span", "pk-big-n", fmt(scoreOf(store, id))));
+      big.appendChild(el("span", "pk-big-of", "/ " + TOP));
+      big.appendChild(el("span", "pk-big-rank", L.of(list.indexOf(id) + 1, list.length)));
+      box.appendChild(big);
+    }
     function line(k, v, txt) {
       var row = el("p", "pk-axis-line" + (v == null ? " ck-wide" : ""));
       row.appendChild(el("span", "pk-score-k", k));
@@ -728,20 +778,22 @@
       row.appendChild(el("span", "pk-axis-txt", txt));
       box.appendChild(row);
     }
-    AXES.forEach(function (ax) { line(axisName(ax), r[ax.k] + " / " + ax.max, ax.say[r[ax.k] - 1]); });
-    line(L.total, t + " / " + TOP, L.tier(t) + " · " + L.of(store.order[t].indexOf(id) + 1, store.order[t].length));
+    if (!been) AXES.forEach(function (ax) { line(axisName(ax), r[ax.k] + " / " + ax.max, ax.say[r[ax.k] - 1]); });
+    if (!been) line(L.total, t + " / " + TOP, L.tier(t) + " · " + L.of(store.order[t].indexOf(id) + 1, store.order[t].length));
     if (r.season) line(L.seasonK, null, L.season[r.season]);
     if (r.visits.length) line(L.visited, null, visitsText(r, " · "));
     if (r.notes) box.appendChild(el("p", "pk-notes", r.notes));
     view.appendChild(box);
     var acts = el("p", "pk-actions");
     acts.appendChild(button("pk-primary", L.addMore, function () { query = ""; go({ view: "add" }); }));
-    acts.appendChild(button("pk-quiet", L.edit, function () { go({ view: "rate", id: id }); }));
-    if (store.order[t].length > 1) acts.appendChild(button("pk-quiet", L.recompare, function () { startCompare(id, snapshot(id)); }));
-    acts.appendChild(button("pk-quiet", L.remove, function () {
-      if (!window.confirm(L.removeAsk(r.city.name))) return;
+    acts.appendChild(button("pk-quiet", been ? L.rateIt : L.edit, function () { go({ view: "rate", id: id }); }));
+    if (been) acts.appendChild(button("pk-quiet", L.editBeen, function () { go({ view: "rate", id: id, skip: true }); }));
+    else if (store.order[t].length > 1) acts.appendChild(button("pk-quiet", L.recompare, function () { startCompare(id, snapshot(id)); }));
+    acts.appendChild(button("pk-quiet", been ? L.removeBeen : L.remove, function () {
+      if (!window.confirm((been ? L.removeBeenAsk : L.removeAsk)(r.city.name))) return;
       unplace(id);
       delete store.rated[id];
+      delete store.been[id];
       save();
       go({ view: "ranked" });
     }));
@@ -751,7 +803,7 @@
   // ---- the map --------------------------------------------------------------
   // The parks page's map (parks.js): MapLibre on OpenFreeMap's tiles in the
   // landing's colours, kept across redraws, loaded on first use. A pin's colour
-  // is the city's score, 10 green through amber to 3 red.
+  // is the city's score, 10 green through amber to 3 red; grey for "can't judge".
 
   var ML = "https://cdn.jsdelivr.net/npm/maplibre-gl@6.11.2/dist/maplibre-gl";
   var mlLoad = null, map = null, mapReady = false, mapFailed = false, mapBox = null, mapEl = null, pins = [], mapWant = null;
@@ -826,13 +878,20 @@
       mapEl = el("div", "pk-map-canvas");
       mapBox.appendChild(mapEl);
     }
-    var on = ids.filter(function (id) { return st.rated[id].city.lat != null; });
+    var on = ids.filter(function (id) { return recOf(st, id).city.lat != null; });
+    var grey = on.filter(function (id) { return !st.rated[id]; }).length;
     view.appendChild(mapBox);
     var key = el("p", "pk-map-key"), k = el("span", "pk-key");
     k.appendChild(document.createTextNode(String(TOP)));
     k.appendChild(el("i", "pk-ramp"));
     k.appendChild(document.createTextNode(String(BOTTOM)));
-    key.appendChild(k);
+    if (grey < on.length || !grey) key.appendChild(k);
+    if (grey) {
+      var g = el("span", "pk-key");
+      g.appendChild(el("i", "pk-dot ck-dot-been"));
+      g.appendChild(document.createTextNode(L.been));
+      key.appendChild(g);
+    }
     key.appendChild(el("span", "pk-key", L.mapCount(on.length) + (on.length < ids.length ? " · " + L.offMap(ids.length - on.length) : "")));
     view.appendChild(key);
     if (mapFailed) { view.insertBefore(el("p", "pk-note", L.mapFailed), mapBox); mapBox.hidden = true; return; }
@@ -871,22 +930,23 @@
     if (!map || !w) return;
     pins.forEach(function (p) { p.marker.remove(); });
     pins = [];
-    if (!w.ids.length) return;
+    var ids = w.ids.filter(function (id) { return recOf(w.st, id); });   // one may have been removed while the map loaded
+    if (!ids.length) return;
     var ml = window.maplibregl, b = new ml.LngLatBounds();
-    // Lowest first, so the best cities' pins sit on top where they crowd.
-    w.ids.slice().reverse().forEach(function (id) {
-      var c = w.st.rated[id].city, score = scoreOf(w.st, id);
+    // The unscored, then the lowest first, so the best cities' pins sit on top where they crowd.
+    ids.reverse().forEach(function (id) {
+      var c = recOf(w.st, id).city, score = w.st.rated[id] ? scoreOf(w.st, id) : null;
       var e = button("pk-pin", null, function (ev) {
         ev.stopPropagation();
         if (COARSE && !e.classList.contains("is-open")) { closeTips(); e.classList.add("is-open"); return; }
         go({ view: "detail", id: id });
       });
-      e.setAttribute("aria-label", c.name + ", " + fmt(score) + " / " + TOP);
-      e.style.setProperty("--pin", pinColor(score));
+      e.setAttribute("aria-label", c.name + ", " + (score == null ? L.been : fmt(score) + " / " + TOP));
+      e.style.setProperty("--pin", score == null ? "var(--ck-been)" : pinColor(score));
       e.appendChild(el("i", "pk-dot"));
       var tip = el("span", "pk-tip");
       tip.appendChild(el("span", "pk-tip-name", c.name));
-      tip.appendChild(el("span", "pk-tip-score", fmt(score)));
+      if (score != null) tip.appendChild(el("span", "pk-tip-score", fmt(score)));
       e.appendChild(tip);
       pins.push({ el: e, marker: new ml.Marker({ element: e, anchor: "center" }).setLngLat([c.lng, c.lat]).addTo(map) });
       b.extend([c.lng, c.lat]);
@@ -926,8 +986,8 @@
     f.text().then(function (txt) {
       var raw = JSON.parse(txt);
       if (!raw || raw.kind !== "city-ranking") throw new Error("not a city ranking");
-      var next = clean(raw), n = Object.keys(next.rated).length;
-      if (Object.keys(store.rated).length && !window.confirm(L.replaceAsk(n))) return;
+      var next = clean(raw), n = allIds(next).length;
+      if (allIds(store).length && !window.confirm(L.replaceAsk(n))) return;
       store = next;
       save();
       go({ view: "ranked" });
@@ -940,40 +1000,44 @@
   backupBox.querySelector('[data-act="pdf"]').addEventListener("click", function () {
     var old = document.querySelector(".pk-print");
     if (old) old.remove();
-    var page = el("section", "pk-print ck-print"), today = new Date(), shown = rankedList(store).filter(here), rank = 0;
+    var page = el("section", "pk-print ck-print"), today = new Date(), been = beenList(store).filter(here),
+        shown = rankedList(store).filter(here).concat(been), rank = 0;
     page.appendChild(el("h1", null, L.title));
     var d = ZH ? today.getFullYear() + "年" + (today.getMonth() + 1) + "月" + today.getDate() + "日"
                : today.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-    var scope = where === "all" || !shown.length ? "" : where.charAt(0) === "c" ? L.cont[where.slice(2)] : store.rated[shown[0]].city.country;
+    var scope = where === "all" || !shown.length ? "" : where.charAt(0) === "c" ? L.cont[where.slice(2)] : recOf(store, shown[0]).city.country;
     page.appendChild(el("p", "pk-print-sub", L.pdfMade(d) + (scope ? " · " + scope : "") + " · " + L.nCities(shown.length)));
-    eachTier(function (t) {
-      var ids = store.order[t].filter(here);
+    function table(name, cols, ids, cls, num, cells) {
       if (!ids.length) return;
-      page.appendChild(el("h2", null, L.tier(t)));
-      var tb = el("table"), thead = el("thead"), hr = el("tr"), body = el("tbody");
-      function num(i) { return i > 2 && i < 7; }
-      L.pdfCols.forEach(function (c, i) { hr.appendChild(el("th", num(i) ? "n" : null, c)); });
+      page.appendChild(el("h2", null, name));
+      var tb = el("table", cls), thead = el("thead"), hr = el("tr"), body = el("tbody");
+      cols.forEach(function (c, i) { hr.appendChild(el("th", num(i) ? "n" : null, c)); });
       thead.appendChild(hr);
       tb.appendChild(thead);
       ids.forEach(function (id) {
-        var r = store.rated[id], tr = el("tr");
-        rank++;
-        [String(rank), r.city.name, placeText(r.city), fmt(scoreOf(store, id))].concat(AXES.map(function (ax) { return String(r[ax.k]); }),
-          [r.season ? L.season[r.season] : "", visitsText(r, ZH ? "、" : "; ")]).forEach(function (v, i) {
+        var r = recOf(store, id), tr = el("tr");
+        cells(r, id).concat([r.season ? L.season[r.season] : "", visitsText(r, ZH ? "、" : "; ")]).forEach(function (v, i) {
           tr.appendChild(el("td", num(i) ? "n" : i === 1 ? "park" : null, v));
         });
         body.appendChild(tr);
         if (r.notes) {
           var nr = el("tr", "pk-print-notes"), td = el("td", null, r.notes);
           nr.appendChild(el("td"));
-          td.colSpan = L.pdfCols.length - 1;
+          td.colSpan = cols.length - 1;
           nr.appendChild(td);
           body.appendChild(nr);
         }
       });
       tb.appendChild(body);
       page.appendChild(tb);
+    }
+    eachTier(function (t) {
+      table(L.tier(t), L.pdfCols, store.order[t].filter(here), null, function (i) { return i > 2 && i < 7; }, function (r, id) {
+        rank++;
+        return [String(rank), r.city.name, placeText(r.city), fmt(scoreOf(store, id))].concat(AXES.map(function (ax) { return String(r[ax.k]); }));
+      });
     });
+    table(L.been, L.beenCols, been, "ck-been", function () { return false; }, function (r) { return ["", r.city.name, placeText(r.city)]; });
     document.body.appendChild(page);
     document.body.classList.add("pk-printing");
     var was = document.title;
@@ -1004,7 +1068,7 @@
   window.addEventListener("storage", function (ev) {
     if (ev.key !== KEY && ev.key !== null) return;
     load();
-    if (state.view === "compare" || (state.view === "rate" && state.id && store.rated[state.id])) go({ view: "ranked" });
+    if (state.view === "compare" || (state.view === "rate" && state.id && recOf(store, state.id))) go({ view: "ranked" });
     else if (state.view === "ranked" || state.view === "detail") draw();
   });
 })();

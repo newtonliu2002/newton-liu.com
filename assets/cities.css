@@ -27,6 +27,13 @@
 .cities .ck-says li.is-on { color: var(--text); }
 .cities .ck-says li.is-on::before { color: var(--accent); }
 
+/* "Been to, can't judge": the switch on the form, its city page, its pins. */
+.cities { --ck-been: #8f8f8a; }
+.cities .ck-skip { margin: 0 0 var(--s6); padding: 1px var(--s4); border-color: var(--hairline-strong); }
+.cities .ck-skip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cities .ck-been-k { margin: 0 0 var(--s4); font: 400 var(--t-row)/1.3 var(--mono); color: var(--text-dim); }
+.cities .ck-dot-been { width: 10px; height: 10px; background: var(--ck-been); }
+
 .cities .ck-seasons { margin: 0; }
 .cities .pk-axis-line.ck-wide { grid-template-columns: 8rem 1fr; }
 .cities .pk-total { white-space: pre; }
@@ -40,4 +47,5 @@
   .ck-print th:nth-child(n+4):nth-child(-n+7) { width: 8%; }
   .ck-print th:nth-child(8) { width: 8%; }
   .ck-print th:nth-child(9) { width: auto; }
+  .ck-print .ck-been th:nth-child(5) { width: auto; }
 }

@@ -1760,6 +1760,12 @@ after National Park Ranking.
   A city is saved before its first comparison, last in its tier, so leaving
   half-way loses nothing; Back from the first question undoes it and returns
   to the filled-in form.
+- **"Been to, can't judge"** (his ask, 2026-12-30): a switch on the scoring
+  form that hides the categories. The city goes in `been`, not `rated`: a grey
+  pin on the map and a last section of the list and the PDF, counted in the
+  rail's cities and countries, with no score, tier, rank or comparisons.
+  "Rate it" on its page moves it into the ranking (Back undoes that); the
+  switch on a rated city's form moves it out and drops its scores.
 - **Data: `data/cities.json`**, written by `python3 tools/cities.py <folder>`
   from GeoNames' dump (every city of 15,000+; CC BY 4.0, so the credit in the
   rail stays). About 1.4 MB (700 KB zipped), fetched only when a city is
