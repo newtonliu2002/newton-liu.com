@@ -58,17 +58,17 @@
     { k: "f", max: 3, en: "Food", zh: "美食", say: ZH ?
       ["难吃", "还行", "好吃", "就是为吃来的"] :
       ["Garbage", "Fine", "Good", "Food is the trip"] },
-    { k: "m", max: 3, en: "Atmosphere", zh: "氛围", say: ZH ?
+    { k: "m", max: 3, en: "Atmosphere", zh: "氛围", note: ZH ? "考虑：干净程度、城市建筑、风景" : "Consider: cleanliness, city architecture, scenery", say: ZH ?
       ["恶心", "没什么特别", "真的挺舒服", "舍不得走"] :
       ["Disgusting", "Nothing to note", "Actually pleasant", "Didn’t want to leave"] },
-    { k: "a", max: 2, en: "Activities", zh: "活动", say: ZH ?
+    { k: "a", max: 2, en: "Activities", zh: "活动", note: ZH ? "考虑：城里和周边能做的事" : "Consider: things to do in and around the city", say: ZH ?
       ["无聊", "有点东西", "很好玩"] :
       ["Boring", "Some stuff", "Very fun"] },
     { k: "l", max: 2, en: "Live there", zh: "想住", ask: ZH ? "想住在那里吗？" : "Would you live there?", say: ZH ?
-      ["不想", "也许", "想"] :
-      ["No", "Maybe", "Yes"] }
+      ["不想", "可以考虑", "想"] :
+      ["No", "Considerable", "Yes"] }
   ];
-  var OPEN = "l", OPEN_AS = 1;   // asked since v 3: a city scored before counts as Maybe until it is answered
+  var OPEN = "l", OPEN_AS = 1;   // asked since v 3: a city scored before counts as a 1 until it is answered
 
   var L = ZH ? {
     title: "城市排名", ranked: "排名", add: "添加城市",
@@ -94,7 +94,7 @@
     of: function (r, n) { return "第 " + r + " 名，共 " + n + " 个"; },
     addMore: "再添加一个 →", edit: "修改评分", recompare: "重新比较", remove: "删除评分",
     removeAsk: function (n) { return "删除你对" + n + "的评分？"; },
-    openNote: function (n) { return "还有 " + n + " 个城市没有回答“想住在那里吗？”，回答之前按“也许”算。"; }, openGo: "去回答 →", openTxt: "还没回答，先按“也许”算",
+    openNote: function (n) { return "还有 " + n + " 个城市没有回答“想住在那里吗？”，回答之前按 1 分算。"; }, openGo: "去回答 →", openTxt: "还没回答，先按 1 分算",
     been: "去过，没法评", beenNote: "会显示在地图和列表上，没有分数，也不参加比较。以后随时可以评分。",
     rateIt: "给它评分", editBeen: "修改到访时间和备注", removeBeen: "删除", removeBeenAsk: function (n) { return "删除" + n + "？"; },
     beenCols: ["", "城市", "国家或地区", "季节", "到访"],
@@ -130,8 +130,8 @@
     of: function (r, n) { return "#" + r + " of " + n; },
     addMore: "Add another →", edit: "Edit rating", recompare: "Compare again", remove: "Remove rating",
     removeAsk: function (n) { return "Remove your rating for " + n + "?"; },
-    openNote: function (n) { return n + (n === 1 ? " city still needs" : " cities still need") + " “Would you live there?”. Until you answer, it counts as Maybe."; },
-    openGo: "Answer →", openTxt: "Not answered yet, counts as Maybe",
+    openNote: function (n) { return n + (n === 1 ? " city still needs" : " cities still need") + " “Would you live there?”. Until you answer, it counts as a 1."; },
+    openGo: "Answer →", openTxt: "Not answered yet, counts as a 1",
     been: "Been to, can’t judge", beenNote: "It goes on your map and at the end of your list, with no score and no comparisons. You can rate it any time.",
     rateIt: "Rate it", editBeen: "Edit visits and notes", removeBeen: "Remove", removeBeenAsk: function (n) { return "Remove " + n + "?"; },
     beenCols: ["", "City", "Country", "Season", "Visited"],
@@ -243,7 +243,7 @@
   // A city scored on earlier categories, in the nearest of today's words. v 1
   // to v 2: "Worth going for the food alone" (3) is "Food is the trip" (4) …
   // v 2 to v 3: the same words one point lower, the new question left open.
-  // Counted as Maybe, that lowers every total by 2 alike, so the order holds.
+  // Counted as a 1, that lowers every total by 2 alike, so the order holds.
   function upgrade(r) {
     if (!r || typeof r !== "object" || OPEN in r) return r;
     var c = {}, first = "e" in r && !("m" in r);
@@ -624,6 +624,7 @@
     AXES.forEach(function (ax) {
       var f = el("fieldset", "pk-axis"), row = el("div", "pk-pick"), says = el("ol", "ck-says"), btns = [];
       f.appendChild(el("legend", null, ax.ask || axisName(ax)));
+      if (ax.note) f.appendChild(el("p", "ck-consider", ax.note));
       function mark() {
         btns.forEach(function (b, i) {
           b.setAttribute("aria-pressed", String(r[ax.k] === i));

@@ -20,6 +20,8 @@
 @media (max-width: 760px) { .cities .pk-row .pk-scores { display: none; } }
 .cities .pk-card .pk-score-k { display: inline; }
 
+/* What to weigh, under a category's name. */
+.cities .ck-consider { margin: calc(var(--s2) * -1) 0 var(--s3); font-size: var(--t-meta); line-height: 1.5; color: var(--text-dim); }
 /* What each number means, under a category's buttons, the picked one lit. */
 .cities .ck-says { list-style: none; counter-reset: say -1; margin: var(--s3) 0 0; padding: 0; font-size: var(--t-meta); line-height: 1.7; color: var(--text-faint); }
 .cities .ck-says li { counter-increment: say; display: flex; gap: var(--s3); }

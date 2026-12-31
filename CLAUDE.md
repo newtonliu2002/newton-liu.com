@@ -1749,11 +1749,14 @@ after National Park Ranking.
      food 0 garbage, 1 fine, 2 good, 3 food is the trip; atmosphere
      0 disgusting, 1 nothing to note, 2 actually pleasant, 3 didn't want to
      leave (that one is my wording); activities 0 boring, 1 some stuff,
-     2 very fun; would you live there? 0 no, 1 maybe, 2 yes. The Chinese is my
+     2 very fun; would you live there? 0 no, 1 considerable
+     (his word, was maybe), 2 yes. Notes under two headings, his: atmosphere
+     "consider: cleanliness, city architecture, scenery", activities "things
+     to do in and around the city". The Chinese is my
      translation. Their total, 0–10, is the city's **tier** (0 is a real
      tier: test for null, never for falsy).
      Data `v: 3`. `upgrade()` carries v 1 and v 2 over: the same words, and
-     `l: null` ("Would you live there?" not answered) counting as Maybe, which
+     `l: null` ("Would you live there?" not answered) counting as a 1, which
      keeps the old order; the list asks for the answer ("Answer →").
   2. **Then pairwise**, only against cities of the same tier, by halving.
      Which side the new city is on is random, as there. "Too close to call"
