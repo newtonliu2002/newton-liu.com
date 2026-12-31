@@ -1746,7 +1746,7 @@ after National Park Ranking.
   1. **Categories first** (`AXES` in cities.js), **his**, settled 2026-12-30
      after two rounds ("i want 4 tiers for food and 4 tiers for atmosphere",
      "2 0-3, and 2 0-2"); all start at 0; keep his bluntness:
-     food 0 garbage, 1 fine, 2 good, 3 food is the trip; atmosphere
+     food 0 I'd rather starve (was garbage), 1 fine, 2 good, 3 food is the trip; atmosphere
      0 disgusting, 1 nothing to note, 2 actually pleasant, 3 didn't want to
      leave (that one is my wording); activities 0 boring, 1 some stuff,
      2 very fun; would you live there? 0 no, 1 considerable

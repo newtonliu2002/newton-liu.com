@@ -71,8 +71,8 @@
   // their points) moves rated cities to other tiers: clean() re-files them.
   var AXES = [
     { k: "f", max: 3, en: "Food", zh: "美食", say: ZH ?
-      ["难吃", "还行", "好吃", "就是为吃来的"] :
-      ["Garbage", "Fine", "Good", "Food is the trip"] },
+      ["宁可饿着", "还行", "好吃", "就是为吃来的"] :
+      ["I’d rather starve", "Fine", "Good", "Food is the trip"] },
     { k: "m", max: 3, en: "Atmosphere", zh: "氛围", note: ZH ? "考虑：干净程度、城市建筑、风景" : "Consider: cleanliness, city architecture, scenery", say: ZH ?
       ["恶心", "没什么特别", "真的挺舒服", "舍不得走"] :
       ["Disgusting", "Nothing to note", "Actually pleasant", "Didn’t want to leave"] },
